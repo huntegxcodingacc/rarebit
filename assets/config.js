@@ -12,6 +12,13 @@ window.SITE = {
   // An email or link people can reach you at. It shows on the rules, terms and privacy pages.
   contact: '',
 
+  // The buttons on the front page. Paste your links between the quotes. No link = it says SOON.
+  social: {
+    tiktok: '',
+    youtube: '',
+    discord: '',
+  },
+
   // Paste your link between the quotes. Buttons with no link stay hidden.
   donate: [
     {name: 'Ko-fi', url: ''},

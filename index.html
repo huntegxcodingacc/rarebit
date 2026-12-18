@@ -5,7 +5,12 @@
 <meta name="description" content="Pixel art trivia games. Name the rarest answer, write the rarest question. A new daily every day, or play forever.">
 <link rel="icon" href="assets/icon.svg">
 <link rel="stylesheet" href="assets/ui.css">
-<style>.site .tab{min-width:0}
+<style>.site .tab{min-width:0}.rar{list-style:none;margin:0 0 18px;padding:6px 14px;background:#0a0912;color:#fdf3d8;box-shadow:inset 0 0 0 3px #2d3050;text-align:left}.rar li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 14px;align-items:center;padding:10px 0;border-top:2px solid #2d3050}.rar li:first-child{border-top:0}.rar b{font:400 19px/1.3 Silkscreen,monospace;color:var(--c)}.rar span{font:400 17px/1.3 Silkscreen,monospace;color:var(--c);white-space:nowrap}.rar small{grid-column:2/-1;font-size:20px}.rar i{width:26px;height:26px;background:var(--c);box-shadow:0 0 0 3px var(--ink),inset -6px -6px 0 rgb(0 0 0/.25),inset 5px 5px 0 rgb(255 255 255/.35)}.rar i,.rar canvas{grid-row:1/3}.rar canvas{width:92px;height:auto;image-rendering:pixelated}
+@media(max-width:460px){.rar li{gap:0 10px}.rar b{font-size:16px}.rar span{font-size:15px}.rar canvas{width:69px}}
+
+.sm2{display:flex;justify-content:center;gap:14px}.site .sm2 .small{margin:24px 0 0}
+.soc{display:flex;flex-wrap:wrap;justify-content:center;gap:18px;margin:34px 4px 0}.soc .btn{font-size:16px}.soon{cursor:default;--a:#5a5f78;--b:#42465c}.soon:hover,.soon:active{transform:none}.soon small{font-size:12px;background:var(--ink);color:var(--amber);padding:3px 6px}
+.guide{max-width:660px;margin:22vh auto 40px;text-align:left}.guide h2{font-size:26px;font-weight:400;line-height:1.25;margin:6px 0 10px}.guide p{margin-bottom:16px}.guide .row{flex-wrap:wrap}
 .front{text-align:center;padding-top:2vh;margin-top:0}
 .site .front h1{font-size:clamp(58px,13vw,156px);line-height:1;--s:#8a3b5c}.front h1 .g{color:var(--amber)}.front h1 span{display:inline-block;animation:bob 2.8s steps(6) infinite alternate;animation-delay:calc(var(--i)*-.4s)}
 .tag{font-size:28px;margin:30px 0 26px;text-shadow:2px 0 0 var(--ink),-2px 0 0 var(--ink),0 2px 0 var(--ink),0 -2px 0 var(--ink)}
@@ -25,9 +30,18 @@
  <h1 aria-label="Rarebit"><span aria-hidden="true" style="--i:0" class="g">R</span><span aria-hidden="true" style="--i:1" class="g">A</span><span aria-hidden="true" style="--i:2" class="g">R</span><span aria-hidden="true" style="--i:3" class="g">E</span><span aria-hidden="true" style="--i:4">B</span><span aria-hidden="true" style="--i:5">I</span><span aria-hidden="true" style="--i:6">T</span></h1>
  <p class="tag">Trivia where the obvious answer is the worst one.</p>
  <div class="two"><button class="btn gold big" id="go" hidden></button><a class="btn big pnl" id="pnl" href="admin.html" hidden></a><a class="btn big pnl ctl" id="ctl" href="control.html" hidden>CONTROL</a></div>
- <button class="small" id="pnb" type="button">Patch notes</button>
+ <p class="sm2"><button class="small" id="gdb" type="button">Rarity guide</button><button class="small" id="pnb" type="button">Patch notes</button></p>
  <a class="small" id="guest" href="games.html" hidden>Play the dailies without an account</a>
-</main>
+ <div class="soc" id="soc"></div>
+ <section class="tick px guide" id="guide" aria-labelledby="gdt"><div class="th"><span>RARITY GUIDE</span><span>FATHOM</span></div>
+ <h2 id="gdt">How deep does your answer go?</h2><p>You get a prompt, like name a fruit. The fewer people who would say your answer, the deeper you sink.</p>
+ <ul class="rar" id="frr"></ul>
+ <div class="row"><a class="btn gold" href="games.html">PICK A GAME</a><button class="btn" type="button" id="lhb">LONGHAUL</button></div></section>
+</main><dialog id="lhd" aria-labelledby="lht"><div class="dh"><h2 id="lht">Longhaul</h2><button type="button" class="btn ic x" aria-label="Close"></button></div>
+ <p>Trivia in reverse. You get the answer, and you write a question it fits. If the answer is Saturn, you could ask which planet has the biggest rings.</p>
+ <ul class="pl"><li>The rarer your question, the better the car it adds to your train.</li><li>You get <span id="lhs">1:30</span> for each one. Wrong tries cost nothing.</li><li><b>Daily:</b> seven answers, the same for everybody, once a day.</li><li><b>Endless:</b> never stops, needs an account. Run out of time and you lose your newest car.</li></ul>
+ <h3>The cars</h3><ul class="rar" id="lhr"></ul>
+ <div class="row"><a class="btn gold" href="longhaul.html#daily">DAILY</a><a class="btn" href="longhaul.html#endless">ENDLESS</a></div></dialog>
 <footer class="ft"><a href="rules.html">Rules</a><a href="terms.html">Terms</a><a href="privacy.html">Privacy policy</a></footer>
 
 <script src="assets/config.js"></script>
@@ -66,6 +80,13 @@ function frame(t){
 }
 UI.onUser(u=>{const b=$('go');b.hidden=false;b.textContent=!u?'LOG IN / CREATE ACCOUNT':UI.rank==='owner'?'PLAY':"LET'S GO";b.classList.toggle('long',!u);$('guest').hidden=!!u;$('pnl').hidden=!UI.rank;$('ctl').hidden=!(u&&u.boss);$('pnl').textContent=UI.rank==='owner'?'PANEL':'STAFF PANEL';$('pnl').classList.toggle('sm',UI.rank!=='owner')});
 $('pnb').onclick=()=>UI.notes();
+const rarRow=(t,worth,what,pic)=>{const li=document.createElement('li'),e=(g,v)=>Object.assign(document.createElement(g),{textContent:v}),b=e('b',t.n);li.style.setProperty('--c',t.c);if(!pic){pic=document.createElement('i')}li.append(pic,b,e('span',worth),e('small',what));return li};
+{const T=[{n:'Gravel hopper',v:10,c:'#9a9daa'},{n:'Boxcar',v:25,c:'#c4603f'},{n:'Tanker',v:50,c:'#4fb6a6'},{n:'Dining car',v:100,c:'#5b8fe0'},{n:'Observation dome',v:200,c:'#b58cf0'},{n:'Gold vault',v:400,c:'#ffc24d'}],R=['The obvious one','Most people know it','Decent pull','Uncommon','Rare','Almost nobody asks'];$('lhr').append(...T.map((t,i)=>rarRow(t,'$'+t.v,R[i],SEA.mk(TRAIN.CW,TRAIN.CARS[i][0].height,(r,x)=>x.drawImage(TRAIN.CARS[i][0],0,0)))));UI.onInfo(i=>{const s=(i.secs||{}).longhaul||90;$('lhs').textContent=(s/60|0)+':'+String(s%60).padStart(2,'0')})}
+const openLH=()=>{$('lhd').showModal();$('lhd').scrollTop=0};
+{const T=[{n:'Puddle',v:50,c:'#9a9daa'},{n:'Shallows',v:150,c:'#6fd0e8'},{n:'Open water',v:300,c:'#4f8fe0'},{n:'Twilight',v:500,c:'#8a63d8'},{n:'Trench',v:750,c:'#e0628a'},{n:'Abyss',v:1000,c:'#ffc24d'}],R=['Everyone says that.','Pretty common.','Decent answer.','Not many get that one.','Rare. Respect.','Almost nobody says that.'];$('frr').append(...T.map((t,i)=>rarRow(t,t.v.toLocaleString('en-US')+' M',R[i])))}
+$('lhb').onclick=openLH;$('gdb').onclick=()=>$('guide').scrollIntoView({behavior:SEA.still?'auto':'smooth'});
+// social buttons: links live in assets/config.js
+$('soc').append(...[['tiktok','TIKTOK','note'],['youtube','YOUTUBE','play'],['discord','DISCORD','chat']].map(([k,n,ic])=>{const u=(SITE.social||{})[k]||'',ok=/^https:\/\//.test(u),e=document.createElement(ok?'a':'span');e.className='btn'+(ok?'':' soon');if(ok){e.href=u;e.target='_blank';e.rel='noopener'}e.innerHTML=UI.icon(ic);e.append(n);if(!ok)e.append(Object.assign(document.createElement('small'),{textContent:'SOON'}));return e}));
 $('go').onclick=()=>UI.user?location.href='games.html':UI.openLogin();
 go();
 }
