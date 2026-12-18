@@ -1,4 +1,32 @@
 {
-  "fathom": [],
+  "fathom": [
+    {"pack":"general","prompt":"Name a dinosaur","answer":"Pachycephalosaurus","also":["phakesephalasorus"],"tier":3},
+    {"pack":"pokemon","prompt":"Name a Grass-type Pokemon that can learn Earthquake","answer":"Venusaur","also":["venasor"],"tier":0},
+    {"pack":"general","prompt":"Name a kind of cookie","answer":"White Chocolate Chip","also":["white chocolate","white choclet chip","white choclate chip","white choklet chip"],"tier":2},
+    {"pack":"general","prompt":"Name a kind of cookie","answer":"M&M Cookie","also":["m&m","mnm cookie","mnm"],"tier":3},
+    {"pack":"general","prompt":"Name a famous YouTuber or streamer","answer":"Sambucha","tier":4},
+    {"pack":"general","prompt":"Name a job","answer":"Babysitter","also":["babysitting","babysiting"],"tier":2},
+    {"pack":"general","prompt":"Name a job","answer":"Cleaner","also":["house cleaner"],"tier":3},
+    {"pack":"general","prompt":"Name a kind of math or shape","answer":"Pythagorean Theorem","also":["pythagoras theorem","pythagreum therum"],"tier":3},
+    {"pack":"general","prompt":"Name a martial art","answer":"Muay Thai","also":["muytie"],"tier":1},
+    {"pack":"general","prompt":"Name a martial art","answer":"Taekwondo","also":["tikwndo"],"tier":0},
+    {"pack":"general","prompt":"Name a famous landmark","answer":"Lago di Braies","also":["lago de bries","lake braies"],"tier":5},
+    {"pack":"general","prompt":"Name a body part","answer":"Phalanges","also":["phalanx","falangies"],"tier":5},
+    {"pack":"general","prompt":"Name a Cartoon Network show","answer":"Beyblade","also":["bayblade"],"tier":4},
+    {"pack":"general","prompt":"Name a clothing brand","answer":"Comfrt","also":["comfurt"],"tier":4},
+    {"pack":"general","prompt":"Name a hockey, skating or winter thing","answer":"Skis","also":["skiing","sking"],"tier":0},
+    {"pack":"general","prompt":"Name a Lord of the Rings or Hobbit character","answer":"Gollum","also":["shmegle"],"tier":0},
+    {"pack":"general","prompt":"Name a mountain or mountain range","answer":"Alps","also":["swiss alps","swis alps"],"tier":1},
+    {"pack":"general","prompt":"Name a movie that cost over 150 million dollars to make","answer":"Project Hail Mary","tier":3},
+    {"pack":"general","prompt":"Name a school club or activity","answer":"Breakfast Club","also":["brakfast club"],"tier":5},
+    {"pack":"general","prompt":"Name a type of weapon","answer":"M4 Carbine","also":["m4"],"tier":3},
+    {"pack":"general","prompt":"Name a video editing, film or photography term","answer":"Reflection","tier":4},
+    {"pack":"general","prompt":"Name something in a kitchen","answer":"Bleach","also":["blech"],"tier":5},
+    {"pack":"general","prompt":"Name something that smells bad","answer":"School Lunch","tier":4},
+    {"pack":"general","prompt":"Name something you find in a bedroom","answer":"Earplugs","tier":4},
+    {"pack":"general","prompt":"Name something you need a password or key for","answer":"Shed","tier":3},
+    {"pack":"games","prompt":"Name a Fortnite location","answer":"Lazy Lagoon","tier":3},
+    {"pack":"games","prompt":"Name a game released in 2025","answer":"Orion Drift","tier":5}
+  ],
   "longhaul": []
 }
