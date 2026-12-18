@@ -82,7 +82,9 @@ const api={
  // what is on screen right now, for staff watching. At most one a second, and a ping so they show as online
  live(d,f){if(f)fresh=f;beat=d;if(!me||liveT)return;const go=()=>{liveT=0;if(!me||!beat||document.hidden)return;const x=beat,w=performance.now();rpc('put_live',{p_data:x}).catch(()=>{});liveAt=w};liveT=setTimeout(go,Math.max(60,1000-(performance.now()-liveAt)))},
  // staff tools. The database checks the role on every one of these
- staff:{players:(q,show,skip)=>rpc('admin_players',{p_search:q,p_show:show,p_skip:skip}),player:id=>rpc('admin_player',{p_id:id}),ban:(id,on,why)=>rpc('admin_ban',{p_id:id,p_on:on,p_reason:why}),rename:(id,name)=>rpc('admin_rename',{p_id:id,p_name:name}),clear:(id,game)=>rpc('admin_clear',{p_id:id,p_game:game}),role:(id,role)=>rpc('admin_role',{p_id:id,p_role:role}),log:()=>rpc('admin_log'),live:()=>rpc('admin_live'),watch:id=>rpc('admin_watch',{p_id:id})},
+ staff:{players:(q,show,skip)=>rpc('admin_players',{p_search:q,p_show:show,p_skip:skip}),player:id=>rpc('admin_player',{p_id:id}),ban:(id,on,why)=>rpc('admin_ban',{p_id:id,p_on:on,p_reason:why}),rename:(id,name)=>rpc('admin_rename',{p_id:id,p_name:name}),clear:(id,game)=>rpc('admin_clear',{p_id:id,p_game:game}),role:(id,role)=>rpc('admin_role',{p_id:id,p_role:role}),log:()=>rpc('admin_log'),live:()=>rpc('admin_live'),watch:id=>rpc('admin_watch',{p_id:id}),unflag:id=>rpc('admin_unflag',{p_id:id}),joined:(id,at)=>rpc('owner_joined',{p_id:id,p_at:at}),best:(id,g,n,a)=>rpc('owner_best',{p_id:id,p_game:g,p_best:n,p_answers:a}),daily:(id,g,d,n,a)=>rpc('owner_daily',{p_id:id,p_game:g,p_day:d,p_score:n,p_answers:a}),
+  // email and password go through a server function, the browser is not allowed to
+  async account(id,what){const{error}=await(await client).functions.invoke('account',{body:{id,...what}});if(error){let m='';try{m=(await error.context.json()).error}catch(e){}throw Error(m||'Could not change the login. Try again.')}}},
  // called after every change; sends a few seconds later so a fast run is one upload
  push(){if(!me)return;try{write('save-dirty-'+me.id,true)}catch(e){return}clearTimeout(timer);timer=setTimeout(flush,4000)},
 };

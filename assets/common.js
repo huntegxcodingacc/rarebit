@@ -56,6 +56,15 @@ $('fg').onclick=async()=>{const m=$('em');if(!m.value||!m.checkValidity()){$('ge
  $('ge').textContent='One sec…';try{await API.forgot(m.value);$('ge').textContent='If that email has an account, a reset link is on its way.'}catch(e){$('ge').textContent=e.message}};
 if(API.onRecover)API.onRecover(()=>{if(!$('npw').open)$('npw').showModal()});
 $('npf').onsubmit=async e=>{e.preventDefault();try{await API.newPassword($('np').value);$('np').value='';$('npw').close()}catch(x){$('ne').textContent=x.message}};
+// ---------- ad blocker notice. Does nothing until ads are switched on in config.js ----------
+const ads=(window.SITE||{}).ads||{};
+if(ads.on&&!/(privacy|donate|admin|404)(\.html)?$/.test(location.pathname)){
+ const bait=document.createElement('div');bait.className='adsbox ad-banner ad-placement textads banner-ads pub_300x250';bait.style.cssText='position:absolute;left:-999px;top:0;width:300px;height:250px';bait.innerHTML='&nbsp;';document.body.append(bait);
+ setTimeout(()=>{const hit=!bait.isConnected||!bait.offsetHeight||getComputedStyle(bait).display==='none';bait.remove();if(!hit)return;
+  const d=document.createElement('dialog');d.id='abk';d.innerHTML='<div class="dh"><h2>Ad blocker on</h2></div><p>The ads are what pays for this site. Turn your blocker off for this page, then press the button.</p><div class="row"><button class="btn gold" type="button">I TURNED IT OFF</button></div>';
+  d.querySelector('button').onclick=()=>location.reload();
+  if(ads.wall)d.addEventListener('cancel',e=>e.preventDefault());else{const b=document.createElement('button');b.className='btn';b.type='button';b.textContent='KEEP PLAYING';b.onclick=()=>d.close();d.querySelector('.row').append(b)}
+  document.body.append(d);d.showModal();if(ads.wall)d.addEventListener('close',()=>d.showModal())},400)}
 gateUI();
 // after the page's own script has registered itself
 setTimeout(()=>API.me().catch(()=>null).then(setUser));

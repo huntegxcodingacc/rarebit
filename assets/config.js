@@ -5,6 +5,10 @@ window.SITE = {
   supabaseUrl: 'https://izifpzabzjulijswplbx.supabase.co',
   supabaseKey: 'sb_publishable_wBWzN_c8h6BXofdrdZ72ng_aTxu7jOH',
 
+  // Ads. Turn "on" to true only once real ads are on the site: it starts the ad blocker check
+  // and changes the ads line on the privacy page. wall true = no playing until the blocker is off.
+  ads: {on: false, wall: true},
+
   // Paste your link between the quotes. Buttons with no link stay hidden.
   donate: [
     {name: 'Ko-fi', url: ''},

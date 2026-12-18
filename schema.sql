@@ -78,6 +78,21 @@ create table if not exists public.mod_log (
   detail text not null default ''
 );
 
+-- seconds of real play the server has seen, used to spot scores that are too fast to be real
+alter table public.lives add column if not exists played double precision not null default 0;
+alter table public.bests add column if not exists played double precision not null default 0;
+
+-- things that look like cheating. Nobody is banned automatically; staff look and decide
+create table if not exists public.flags (
+  user_id uuid not null references public.profiles on delete cascade,
+  game text not null,
+  why text not null,
+  detail text not null default '',
+  times int not null default 1,
+  at timestamptz not null default now(),
+  primary key (user_id, game, why)
+);
+
 -- Nobody can touch the tables directly. The site only uses the functions below.
 alter table public.profiles enable row level security;
 alter table public.bests enable row level security;
@@ -88,7 +103,8 @@ alter table public.bans enable row level security;
 alter table public.voids enable row level security;
 alter table public.mod_log enable row level security;
 alter table public.lives enable row level security;
-revoke all on public.profiles, public.bests, public.dailies, public.saves, public.staff, public.bans, public.voids, public.mod_log, public.lives from anon, authenticated;
+alter table public.flags enable row level security;
+revoke all on public.profiles, public.bests, public.dailies, public.saves, public.staff, public.bans, public.voids, public.mod_log, public.lives, public.flags from anon, authenticated;
 
 -- every new account gets a profile with the username it signed up with
 create or replace function public.new_user() returns trigger
@@ -111,11 +127,20 @@ language sql stable security definer set search_path = '' as $$
   select name from public.profiles where id = auth.uid();
 $$;
 
+create or replace function public.note_flag(p_id uuid, p_game text, p_why text, p_detail text) returns void
+language sql security definer set search_path = '' as $$
+  insert into public.flags as f (user_id, game, why, detail) values (p_id, left(p_game, 20), p_why, left(p_detail, 200))
+  on conflict (user_id, game, why) do update set detail = excluded.detail, times = f.times + 1, at = now();
+$$;
+
+-- impossible scores are dropped and flagged without telling the sender
 create or replace function public.post_score(p_game text, p_best int, p_answers int, p_day date, p_score int, p_count int) returns void
 language plpgsql security definer set search_path = '' as $$
 declare
   uid uuid := auth.uid();
   top int; -- most one answer can be worth
+  old public.bests%rowtype;
+  play double precision;
 begin
   if uid is null then raise exception 'not logged in'; end if;
   if exists (select 1 from public.bans where user_id = uid) then raise exception 'You are banned from the leaderboard.'; end if;
@@ -123,20 +148,34 @@ begin
   if top is null then raise exception 'unknown game'; end if;
 
   if p_best > 0 then
-    if p_answers not between 1 and 100000 or p_best > p_answers::bigint * top or p_best % 5 <> 0 then raise exception 'bad score'; end if;
-    if not exists (select 1 from public.voids v where v.user_id = uid and v.game = p_game and v.day is null and v.score = p_best) then
-      insert into public.bests as b (user_id, game, best, answers) values (uid, p_game, p_best, p_answers)
-      on conflict (user_id, game) do update set best = excluded.best, answers = excluded.answers, updated_at = now()
-      where excluded.best > b.best;
+    select * into old from public.bests where user_id = uid and game = p_game;
+    if p_best > coalesce(old.best, 0) and not exists (select 1 from public.voids v where v.user_id = uid and v.game = p_game and v.day is null and v.score = p_best) then
+      select played into play from public.lives where user_id = uid;
+      play := coalesce(play, 0);
+      if p_answers is null or p_answers not between 1 and 100000 or p_best > p_answers::bigint * top or p_best % 5 <> 0 then
+        perform public.note_flag(uid, p_game, 'Impossible score', p_best || ' from ' || coalesce(p_answers, 0) || ' answers. Not saved');
+      -- an answer takes at least two seconds
+      elsif p_answers > coalesce(old.answers, 0) + greatest(play - coalesce(old.played, 0), 0) / 2 + 20 then
+        perform public.note_flag(uid, p_game, 'Too fast', p_answers || ' answers with ' || round(play)::text || ' seconds of play seen. Not saved');
+      else
+        if p_answers >= 12 and p_best >= p_answers * top * 0.85 then
+          perform public.note_flag(uid, p_game, 'Nearly every answer is top rarity', p_best || ' from ' || p_answers || ' answers');
+        end if;
+        insert into public.bests as b (user_id, game, best, answers, played) values (uid, p_game, p_best, p_answers, play)
+        on conflict (user_id, game) do update set best = excluded.best, answers = excluded.answers, played = excluded.played, updated_at = now()
+        where excluded.best > b.best;
+      end if;
     end if;
   end if;
 
   -- one day either side covers every time zone; older days are ignored
   if p_day between current_date - 1 and current_date + 1 then
-    if p_count not between 0 and 7 or p_score < 0 or p_score > p_count * top or p_score % 5 <> 0 then raise exception 'bad score'; end if;
-    if not exists (select 1 from public.voids v where v.user_id = uid and v.game = p_game and v.day = p_day) then
+    if p_count is null or p_score is null or p_count not between 0 and 7 or p_score < 0 or p_score > p_count * top or p_score % 5 <> 0 then
+      perform public.note_flag(uid, p_game, 'Impossible daily', coalesce(p_score, 0) || ' from ' || coalesce(p_count, 0) || ' answers. Not saved');
+    elsif not exists (select 1 from public.voids v where v.user_id = uid and v.game = p_game and v.day = p_day) then
       insert into public.dailies (user_id, game, day, score, answers) values (uid, p_game, p_day, p_score, p_count)
       on conflict do nothing;
+      if found and p_score = 7 * top then perform public.note_flag(uid, p_game, 'Perfect daily', p_day::text); end if;
     end if;
   end if;
 end $$;
@@ -206,20 +245,20 @@ language sql stable security definer set search_path = '' as $$
   where p.id = auth.uid();
 $$;
 
--- p_show: all, banned or staff
+-- p_show: all, banned, flagged or staff
 create or replace function public.admin_players(p_search text, p_show text, p_skip int) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
   if auth.uid() is null or public.staff_rank(auth.uid()) < 1 then raise exception 'Staff only.'; end if;
   return (select coalesce(jsonb_agg(to_jsonb(t) order by t.seen desc, t.id), '[]'::jsonb) from (
-    select p.id, p.name, s.role, b.user_id is not null as banned, coalesce(v.updated_at, p.created_at) as seen
+    select p.id, p.name, s.role, b.user_id is not null as banned, exists (select 1 from public.flags f where f.user_id = p.id) as flagged, coalesce(v.updated_at, p.created_at) as seen
     from public.profiles p
     left join public.staff s on s.user_id = p.id
     left join public.bans b on b.user_id = p.id
     left join public.saves v on v.user_id = p.id
     where position(lower(btrim(coalesce(p_search, ''))) in lower(p.name)) > 0
-      and case p_show when 'banned' then b.user_id is not null when 'staff' then s.user_id is not null else true end
-    order by 5 desc, p.id limit 51 offset greatest(coalesce(p_skip, 0), 0)) t);
+      and case p_show when 'banned' then b.user_id is not null when 'staff' then s.user_id is not null when 'flagged' then exists (select 1 from public.flags f where f.user_id = p.id) else true end
+    order by seen desc, p.id limit 51 offset greatest(coalesce(p_skip, 0), 0)) t);
 end $$;
 
 -- one player: scores, and the newest part of each endless run
@@ -232,6 +271,9 @@ begin
   return (select jsonb_build_object(
     'id', p.id, 'name', p.name, 'created', p.created_at, 'role', s.role,
     'banned', b.user_id is not null, 'reason', b.reason, 'can', public.staff_rank(auth.uid()) > public.staff_rank(p.id),
+    'own', public.staff_rank(auth.uid()) = 2 and (p.id = auth.uid() or public.staff_rank(p.id) < 2),
+    'email', case when public.staff_rank(auth.uid()) = 2 then (select u.email from auth.users u where u.id = p.id) end,
+    'flags', (select coalesce(jsonb_agg(jsonb_build_object('game', f.game, 'why', f.why, 'detail', f.detail, 'times', f.times, 'at', f.at) order by f.at desc), '[]'::jsonb) from public.flags f where f.user_id = p.id),
     'saved', (select updated_at from public.saves where user_id = p.id),
     'bests', (select coalesce(jsonb_agg(jsonb_build_object('game', x.game, 'best', x.best, 'answers', x.answers, 'at', x.updated_at) order by x.game), '[]'::jsonb) from public.bests x where x.user_id = p.id),
     'dailies', (select coalesce(jsonb_agg(to_jsonb(y) order by y.day desc, y.game), '[]'::jsonb) from (select z.game, z.day, z.score, z.answers from public.dailies z where z.user_id = p.id order by z.day desc, z.game limit 40) y),
@@ -251,8 +293,12 @@ language plpgsql security definer set search_path = '' as $$
 begin
   if auth.uid() is null then raise exception 'not logged in'; end if;
   if jsonb_typeof(p_data) <> 'object' or octet_length(p_data::text) > 4000 then raise exception 'too big'; end if;
-  insert into public.lives (user_id, data, at) values (auth.uid(), p_data, clock_timestamp())
-  on conflict (user_id) do update set data = excluded.data, at = excluded.at;
+  insert into public.lives as l (user_id, data, at) values (auth.uid(), p_data, clock_timestamp())
+  on conflict (user_id) do update set data = excluded.data, at = excluded.at,
+    played = l.played + case when excluded.at - l.at < interval '40 seconds' then greatest(extract(epoch from excluded.at - l.at), 0) else 0 end;
+  if p_data ->> 'm' = 'daily' and p_data ->> 'g' in ('longhaul', 'general', 'pokemon', 'anime', 'games') and jsonb_typeof(p_data -> 'away') = 'number' and (p_data ->> 'away')::numeric >= 3 then
+    perform public.note_flag(auth.uid(), p_data ->> 'g', 'Leaves the page during the daily', left(p_data ->> 'away', 6) || ' times');
+  end if;
 end $$;
 
 -- who is playing: heard from in the last 45 seconds
@@ -310,7 +356,7 @@ create or replace function public.admin_rename(p_id uuid, p_name text) returns v
 language plpgsql security definer set search_path = '' as $$
 declare old text; fresh text := btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g'));
 begin
-  perform public.must_outrank(p_id);
+  if not (p_id = auth.uid() and public.staff_rank(p_id) = 2) then perform public.must_outrank(p_id); end if;
   if char_length(fresh) not between 1 and 24 then raise exception 'Names are 1 to 24 characters.'; end if;
   if exists (select 1 from public.profiles where lower(name) = lower(fresh) and id <> p_id) then raise exception 'That username is taken.'; end if;
   select name into old from public.profiles where id = p_id;
@@ -350,6 +396,88 @@ begin
   insert into public.mod_log (actor, target, action, detail) values (auth.uid(), p_id, 'role', coalesce(p_role, 'removed'));
 end $$;
 
+create or replace function public.admin_unflag(p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.must_outrank(p_id);
+  delete from public.flags where user_id = p_id;
+  insert into public.mod_log (actor, target, action, detail) values (auth.uid(), p_id, 'cleared flags', '');
+end $$;
+
+-- ---------- owner edits. Own account, admins and players, never another owner ----------
+create or replace function public.owner_over(p_id uuid) returns void
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if auth.uid() is null or public.staff_rank(auth.uid()) < 2 then raise exception 'Owners only.'; end if;
+  if not exists (select 1 from public.profiles where id = p_id) then raise exception 'That player does not exist.'; end if;
+  if p_id <> auth.uid() and public.staff_rank(p_id) = 2 then raise exception 'You cannot edit another owner.'; end if;
+end $$;
+
+create or replace function public.owner_joined(p_id uuid, p_at timestamptz) returns void
+language plpgsql security definer set search_path = '' as $$
+declare was timestamptz;
+begin
+  perform public.owner_over(p_id);
+  if p_at is null or p_at < '2000-01-01' or p_at > now() + interval '1 day' then raise exception 'Pick a real date that is not in the future.'; end if;
+  select created_at into was from public.profiles where id = p_id;
+  update public.profiles set created_at = p_at where id = p_id;
+  insert into public.mod_log (actor, target, action, detail) values (auth.uid(), p_id, 'changed join date', was::date || ' to ' || p_at::date);
+end $$;
+
+-- sets an endless high score. 0 removes it
+create or replace function public.owner_best(p_id uuid, p_game text, p_best int, p_answers int) returns void
+language plpgsql security definer set search_path = '' as $$
+declare was int; path text[] := case when p_game = 'longhaul' then array['longhaul'] else array['fathom', p_game] end;
+begin
+  perform public.owner_over(p_id);
+  if p_game not in ('longhaul', 'general', 'pokemon', 'anime', 'games') then raise exception 'unknown game'; end if;
+  if p_best is null or p_best not between 0 and 100000000 or p_best % 5 <> 0 then raise exception 'Scores are 0 or more, in steps of 5.'; end if;
+  if p_best > 0 and (p_answers is null or p_answers not between 1 and 100000) then raise exception 'It needs a number of answers, 1 or more.'; end if;
+  select best into was from public.bests where user_id = p_id and game = p_game;
+  if was > p_best then insert into public.voids (user_id, game, day, score) values (p_id, p_game, null, was); end if;
+  delete from public.voids where user_id = p_id and game = p_game and day is null and score = p_best;
+  if p_best = 0 then delete from public.bests where user_id = p_id and game = p_game;
+  else
+    insert into public.bests (user_id, game, best, answers, played) values (p_id, p_game, p_best, p_answers, coalesce((select played from public.lives where user_id = p_id), 0))
+    on conflict (user_id, game) do update set best = excluded.best, answers = excluded.answers, played = excluded.played, updated_at = now();
+  end if;
+  update public.saves set updated_at = clock_timestamp(),
+    data = jsonb_set(jsonb_set(data, array_append(path, 'best'), to_jsonb(p_best)), array_append(path, 'bestN'), to_jsonb(case when p_best = 0 then 0 else p_answers end))
+  where user_id = p_id and jsonb_typeof(data #> path) = 'object';
+  insert into public.mod_log (actor, target, action, detail) values (auth.uid(), p_id, 'changed high score', p_game || ': ' || coalesce(was, 0) || ' to ' || p_best);
+end $$;
+
+-- sets one daily result. No score removes it, and it cannot be posted again
+create or replace function public.owner_daily(p_id uuid, p_game text, p_day date, p_score int, p_answers int) returns void
+language plpgsql security definer set search_path = '' as $$
+declare was int; top int := case when p_game in ('general', 'pokemon', 'anime', 'games') then 1000 when p_game = 'longhaul' then 400 end;
+begin
+  perform public.owner_over(p_id);
+  if top is null or p_day is null or p_day > current_date + 1 or p_day < '2020-01-01' then raise exception 'Pick a real game and day.'; end if;
+  select score into was from public.dailies where user_id = p_id and game = p_game and day = p_day;
+  if p_score is null then
+    delete from public.dailies where user_id = p_id and game = p_game and day = p_day;
+    insert into public.voids (user_id, game, day, score) values (p_id, p_game, p_day, coalesce(was, 0));
+  else
+    if p_answers is null or p_answers not between 0 and 7 or p_score < 0 or p_score > p_answers * top or p_score % 5 <> 0 then raise exception 'A daily is 0 to 7 answers, at most % each, in steps of 5.', top; end if;
+    insert into public.dailies (user_id, game, day, score, answers) values (p_id, p_game, p_day, p_score, p_answers)
+    on conflict (user_id, game, day) do update set score = excluded.score, answers = excluded.answers;
+  end if;
+  insert into public.mod_log (actor, target, action, detail) values (auth.uid(), p_id, 'changed daily', p_game || ' ' || p_day || ': ' || coalesce(was::text, 'none') || ' to ' || coalesce(p_score::text, 'removed'));
+end $$;
+
+-- the server function "account" calls these before and after it changes an email or password
+create or replace function public.owner_login_check(p_id uuid) returns boolean
+language plpgsql stable security definer set search_path = '' as $$
+begin perform public.owner_over(p_id); return true; end $$;
+create or replace function public.owner_login_done(p_id uuid, p_what text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.owner_over(p_id);
+  if p_what = 'password' and p_id <> auth.uid() then delete from auth.sessions where user_id = p_id; end if;
+  insert into public.mod_log (actor, target, action, detail) values (auth.uid(), p_id, 'changed ' || case when p_what = 'password' then 'password' else 'email' end, '');
+end $$;
+
 create or replace function public.admin_log() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
@@ -363,9 +491,13 @@ revoke execute on function public.new_user(), public.name_free(text), public.my_
   public.leaderboard(text[], date), public.load_save(), public.put_save(jsonb), public.delete_account(),
   public.staff_rank(uuid), public.must_outrank(uuid), public.my_status(), public.admin_players(text, text, int), public.admin_player(uuid), public.admin_ban(uuid, boolean, text),
   public.admin_rename(uuid, text), public.admin_clear(uuid, text), public.admin_role(uuid, text), public.admin_log(),
-  public.put_live(jsonb), public.admin_live(), public.admin_watch(uuid), public.miss_report(int) from public, anon, authenticated;
+  public.put_live(jsonb), public.admin_live(), public.admin_watch(uuid), public.miss_report(int),
+  public.note_flag(uuid, text, text, text), public.owner_over(uuid), public.admin_unflag(uuid), public.owner_joined(uuid, timestamptz), public.owner_best(uuid, text, int, int),
+  public.owner_daily(uuid, text, date, int, int), public.owner_login_check(uuid), public.owner_login_done(uuid, text) from public, anon, authenticated;
 grant execute on function public.name_free(text), public.leaderboard(text[], date) to anon, authenticated;
 grant execute on function public.my_name(), public.post_score(text, int, int, date, int, int), public.load_save(), public.put_save(jsonb), public.delete_account() to authenticated;
 grant execute on function public.my_status(), public.admin_players(text, text, int), public.admin_player(uuid), public.admin_ban(uuid, boolean, text),
   public.admin_rename(uuid, text), public.admin_clear(uuid, text), public.admin_role(uuid, text), public.admin_log(),
-  public.put_live(jsonb), public.admin_live(), public.admin_watch(uuid) to authenticated;
+  public.put_live(jsonb), public.admin_live(), public.admin_watch(uuid),
+  public.admin_unflag(uuid), public.owner_joined(uuid, timestamptz), public.owner_best(uuid, text, int, int),
+  public.owner_daily(uuid, text, date, int, int), public.owner_login_check(uuid), public.owner_login_done(uuid, text) to authenticated;

@@ -131,6 +131,8 @@ function judge(p,i,text){
 // ---------- state ----------
 const FRESH=()=>({depth:0,n:0,best:0,bestN:0,log:[],cur:'',pool:[],asked:{},miss:[]});
 let user=null,S={},DD={},pack=null,mode='',done=false,left=SECS,armed=false,judged='';
+// endless: the prompt stays covered until the box is clicked, so nobody reads it with the clock stopped
+let veil=false,awayAt=0;
 try{DD=JSON.parse(localStorage.getItem(KEY+'-daily'))||{}}catch(e){}
 function loadS(){S={};let o={};try{if(user)o=JSON.parse(localStorage.getItem(KEY+'-'+user.id))||{}}catch(e){}for(const p of PACKS)S[p.id]=Object.assign(FRESH(),o[p.id])}
 // drops saved prompts that are no longer in the data
@@ -161,10 +163,10 @@ function logs(){const C=pack?run().log:[];$('log').replaceChildren(...(C.length?
 const panes=k=>{for(const p of['ask','dym','res','dp','locked'])$(p).hidden=p!==k};
 // the picture staff see when they watch
 let lastTry=null;
-const shot=()=>{const r=pack&&run()||{},c=pack&&cur();return{g:pack?pack.id:'',m:mode,q:c||'',st:done?'res':c?'ask':'idle',left:Math.max(0,Math.round(mode==='daily'&&r.end?(r.end-Date.now())/1000:left)),of:SECS,s:r.depth||0,n:r.n||0,i:mode==='daily'?r.i||0:0,log:(r.log||[]).slice(-5).reverse().map(x=>({a:x.a,q:x.q,t:x.t})),last:lastTry}};
+const shot=()=>{const r=pack&&run()||{},c=pack&&cur();return{g:pack?pack.id:'',m:mode,q:veil?'':c||'',st:done?'res':c&&!veil?'ask':'idle',away:mode==='daily'?r.away||0:0,left:Math.max(0,Math.round(mode==='daily'&&r.end?(r.end-Date.now())/1000:left)),of:SECS,s:r.depth||0,n:r.n||0,i:mode==='daily'?r.i||0:0,log:(r.log||[]).slice(-5).reverse().map(x=>({a:x.a,q:x.q,t:x.t})),last:lastTry}};
 const shout=()=>{if(API.live&&user&&pack)API.live(shot(),shot)};
 function clock(s){const on=!!cur()&&!done;$('clock').hidden=!on;if(!on)return;$('bar').style.width=Math.max(0,s/SECS*100)+'%';const n=Math.max(0,Math.ceil(s));if($('secs').textContent!==''+n)$('secs').textContent=n;$('tick').classList.toggle('low',n<=5)}
-function show(){done=false;hold=0;panes('ask');$('ans').textContent=cur();$('q').value='';left=SECS;clock(mode==='daily'?(D().end-Date.now())/1000:SECS);$('skip').textContent=mode==='daily'?'PASS':'SKIP';stats();lastTry=null;shout()}
+function show(){done=false;hold=0;panes('ask');veil=mode==='endless'&&document.activeElement!==$('q');$('ans').textContent=veil?'? ? ?':cur();$('q').value='';left=SECS;clock(mode==='daily'?(D().end-Date.now())/1000:SECS);$('skip').textContent=mode==='daily'?'PASS':'SKIP';stats();lastTry=null;shout()}
 function dailyPanel(){
  const d=D();done=false;panes('dp');$('clock').hidden=true;$('tick').classList.remove('low');$('ans').textContent=d.over?met(d.depth):"Today's seven";
  $('dt').textContent=d.over?'Daily done':d.i?`Prompt ${d.i+1} of ${N}`:'Ready to dive';
@@ -176,7 +178,7 @@ function dailyGo(){if(D().over)return dailyPanel();D().end=Date.now()+SECS*1000;
 function dailyStep(t){const d=D();d.t[d.i]=t;d.i++;d.end=0;if(d.i>=N){d.over=true;sync()}save()}
 function advance(focus){
  const s=S[pack.id],last=s.cur;judged='';if(!s.pool.length){s.pool=order(pack.id,Math.random).reverse();if(s.pool[s.pool.length-1]===last)s.pool.unshift(s.pool.pop())}
- s.cur=s.pool.pop();save();show();msg('Rarer is deeper.');if(focus)$('q').focus({preventScroll:true});
+ s.cur=s.pool.pop();save();show();msg('Rarer is deeper.');if(focus)$('q').focus({preventScroll:true});if(veil)msg('Click the box and the clock starts.');
 }
 function result(t,w,c,r,say){done=true;hold=0;if(mode==='endless')judged=S[pack.id].cur;panes('res');$('rt').textContent=t;$('rw').textContent=w;$('rc').textContent=c;$('rr').textContent=r;$('clock').hidden=true;$('tick').classList.remove('low');$('next').textContent=mode==='daily'&&D().over?'SEE YOUR TOTAL':'NEXT';msg(say);stats();lastTry={res:String(t).slice(0,80)};shout();$('next').focus({preventScroll:true})}
 // what others usually say, and a few deep ones
@@ -223,7 +225,7 @@ setInterval(()=>{
  if(done||!cur())return;
  if(now<hold){if(mode==='daily')D().end+=dt*1000;return}
  if(mode==='daily'){const s=(D().end-Date.now())/1000;clock(s);if(s<=0)timeout();return}
- if(document.hidden||(document.activeElement!==$('q')&&left===SECS))return;left=Math.max(0,left-dt);clock(left);if(!left)timeout();
+ if(document.hidden||veil)return;left=Math.max(0,left-dt);clock(left);if(!left)timeout();
 },100);
 
 // ---------- pages: #  |  #pokemon  |  #pokemon-endless ----------
@@ -239,8 +241,12 @@ async function route(force){
  $('opts').hidden=m==='daily'||!user;$('tick').classList.remove('low');if(moved){scrollTo(0,0);shown=0}size();
  if(m==='daily'){newDaily(p);save();cur()?(show(),msg('Clock is running.')):dailyPanel()}
  else if(!user){panes('locked');$('ans').textContent='? ? ?';$('clock').hidden=true;stats();msg('Crew only past this point.');if(!quiet)UI.openLogin()}
- else if(cur()&&judged!==cur()){show();msg('Rarer is deeper.')}else advance(); // a judged prompt cannot be answered again
+ else advance(); // always a new one, so reloading never buys time
 }
+$('q').addEventListener('focus',()=>{if(veil&&!done&&cur()){veil=false;$('ans').textContent=cur();msg('Go.');shout()}});
+document.addEventListener('visibilitychange',()=>{const on=cur()&&!done&&!veil;if(document.hidden){awayAt=on?performance.now():0;if(on&&mode==='daily'){const r=run();r.away=(r.away||0)+1;save()}return}
+ if(awayAt&&on&&mode==='endless'&&performance.now()-awayAt>2000){advance();msg('You left, so here is a new one.')}awayAt=0;shout()});
+$('q').addEventListener('paste',e=>{e.preventDefault();msg('No pasting. Type it.')});$('q').addEventListener('drop',e=>e.preventDefault());
 addEventListener('hashchange',()=>route());
 // ---------- leaderboard ----------
 const lm=t=>$('lm').textContent=t,num=x=>Number.isFinite(x)?Math.max(0,Math.round(x)):0;let syncing=Promise.resolve();

@@ -124,6 +124,8 @@ addEventListener('resize',size);
 // ---------- state ----------
 const FRESH=()=>({cars:[],n:0,worth:0,best:0,bestN:0,used:[],pool:[],cat:'',cur:'',asked:{},miss:[]});
 let user=null,S=FRESH(),D=null,mode='',done=false,left=SECS,armed=false,judged='';
+// endless: the prompt stays covered until the box is clicked, so nobody reads it with the clock stopped
+let veil=false,awayAt=0;
 try{D=JSON.parse(localStorage.getItem(KEY+'-daily'))}catch(e){}
 if(D&&D.v!==2)D=null;
 function loadS(){ // each account has its own endless train
@@ -133,7 +135,7 @@ function loadS(){ // each account has its own endless train
 const save=()=>{try{if(user)localStorage.setItem(KEY+'-'+user.id,JSON.stringify(S));localStorage.setItem(KEY+'-daily',JSON.stringify(D))}catch(e){}if(user)API.push()};
 // the picture staff see when they watch
 let lastTry=null;
-const shot=()=>{const r=run()||{},c=cur();return{g:'longhaul',m:mode,q:c||'',st:done?'res':c?'ask':'idle',left:Math.max(0,Math.round(mode==='daily'&&D&&D.end?(D.end-Date.now())/1000:left)),of:SECS,s:r.worth||0,n:r.n||0,i:mode==='daily'&&D?D.i:0,cars:(r.cars||[]).slice(-12).map(x=>x.t),log:(r.cars||[]).slice(-5).reverse().map(x=>({a:x.a,q:String(x.q).slice(0,120),t:x.t})),last:lastTry}};
+const shot=()=>{const r=run()||{},c=cur();return{g:'longhaul',m:mode,q:veil?'':c||'',st:done?'res':c&&!veil?'ask':'idle',away:mode==='daily'?r.away||0:0,left:Math.max(0,Math.round(mode==='daily'&&D&&D.end?(D.end-Date.now())/1000:left)),of:SECS,s:r.worth||0,n:r.n||0,i:mode==='daily'&&D?D.i:0,cars:(r.cars||[]).slice(-12).map(x=>x.t),log:(r.cars||[]).slice(-5).reverse().map(x=>({a:x.a,q:String(x.q).slice(0,120),t:x.t})),last:lastTry}};
 const shout=()=>{if(API.live&&user)API.live(shot(),shot)};
 const run=()=>mode==='daily'?D:S,money=n=>'$'+n.toLocaleString('en-US'),msg=t=>$('msg').textContent=t;
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -167,7 +169,7 @@ function cars(){
 const sign=(l,t)=>{$('al').textContent=l;$('ans').textContent=t};
 const panes=k=>{for(const p of['ask','res','dp','locked'])$(p).hidden=p!==k};
 function clock(sec){const on=!!cur()&&!done;$('clock').hidden=!on;if(!on)return;$('bar').style.width=Math.max(0,sec/SECS*100)+'%';const n=Math.max(0,Math.ceil(sec)),t=(n/60|0)+':'+String(n%60).padStart(2,'0');if($('secs').textContent!==t)$('secs').textContent=t;$('tick').classList.toggle('low',n<=10)}
-function show(){done=false;panes('ask');sign('The answer is',cur());$('q').value='';left=SECS;clock(mode==='daily'&&D.end?(D.end-Date.now())/1000:SECS);$('skip').textContent=mode==='daily'?'PASS':'SKIP';stats();lastTry=null;shout()}
+function show(){done=false;panes('ask');veil=mode==='endless'&&document.activeElement!==$('q');veil?sign('Next answer','? ? ?'):sign('The answer is',cur());$('q').value='';left=SECS;clock(mode==='daily'&&D.end?(D.end-Date.now())/1000:SECS);$('skip').textContent=mode==='daily'?'PASS':'SKIP';stats();lastTry=null;shout()}
 function dailyPanel(){
  done=false;panes('dp');$('clock').hidden=true;D.over?sign('Your train is worth',money(D.worth)):sign('Next answer','? ? ?');$('tick').classList.remove('low');
  $('dt').textContent=D.over?'End of the daily':D.i?`Station ${D.i+1} of ${N}`:"Today's daily";
@@ -182,7 +184,7 @@ function advance(focus){
  const last=S.cur;judged='';
  if(!S.pool.length){S.pool=deal(S.cat);S.size=LH.bank.size;if(S.pool.length>1&&S.pool[S.pool.length-1]===last)S.pool.unshift(S.pool.pop())}
  S.cur=S.pool.pop();save();show();msg('What question gets that answer?');
- if(focus)$('q').focus({preventScroll:true});
+ if(focus)$('q').focus({preventScroll:true});if(veil)msg('Click the box and the clock starts.');
 }
 function result(t,w,c,r,say){done=true;if(mode==='endless')judged=S.cur;panes('res');$('rt').textContent=t;$('rw').textContent=w;$('rc').textContent=c;$('rr').textContent=r;$('clock').hidden=true;$('tick').classList.remove('low');$('next').textContent=mode==='daily'&&D.over?'SEE YOUR TOTAL':'NEXT STATION';msg(say);stats();lastTry={res:String(t).slice(0,80)};shout();$('next').focus({preventScroll:true})}
 function timeout(){
@@ -225,7 +227,7 @@ setInterval(()=>{
  if(mode==='daily'&&D.over&&!done){const d=new Date(),s=Math.max(0,(new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)-d)/1000|0);$('cd').textContent=[s/3600|0,(s/60|0)%60,s%60].map(x=>String(x).padStart(2,'0')).join(':');if(D.day!==today())route(true)}
  if(done||!cur())return;
  if(mode==='daily'){const s=(D.end-Date.now())/1000;clock(s);if(s<=0)timeout();return}
- if(document.hidden||(document.activeElement!==$('q')&&left===SECS))return;
+ if(document.hidden||veil)return;
  left=Math.max(0,left-dt);clock(left);if(!left)timeout();
 },200);
 
@@ -237,8 +239,12 @@ function route(force){
  $('opts').hidden=v==='daily'||!user;$('tick').classList.remove('low');done=false;
  if(v==='daily'){if(!D||D.day!==today())D={v:2,day:today(),i:0,cars:[],n:0,worth:0,end:0,over:false,log:[]};cars();cur()?show():dailyPanel()}
  else if(!user){cars();panes('locked');sign('Next answer','? ? ?');$('clock').hidden=true;msg('Ticket, please.');if(!quiet)UI.openLogin()}
- else{cars();if(S.cur&&judged!==S.cur){show();msg('What question gets that answer?')}else advance()} // a judged answer cannot be answered again
+ else{cars();advance()} // always a new one, so reloading never buys time
 }
+$('q').addEventListener('focus',()=>{if(veil&&!done&&cur()){veil=false;sign('The answer is',cur());msg('Go.');shout()}});
+document.addEventListener('visibilitychange',()=>{const on=cur()&&!done&&!veil;if(document.hidden){awayAt=on?performance.now():0;if(on&&mode==='daily'){const r=run();r.away=(r.away||0)+1;save()}return}
+ if(awayAt&&on&&mode==='endless'&&performance.now()-awayAt>2000){advance();msg('You left, so here is a new one.')}awayAt=0;shout()});
+$('q').addEventListener('paste',e=>{e.preventDefault();msg('No pasting. Type it.')});$('q').addEventListener('drop',e=>e.preventDefault());
 addEventListener('hashchange',()=>route());
 
 // ---------- leaderboard ----------
