@@ -45,7 +45,7 @@ create table if not exists public.staff (
   added_at timestamptz not null default now()
 );
 
--- banned players can still play, but cannot post scores and do not show on the leaderboard
+-- soft: off the leaderboard, can still play. temp: off the whole site until a date. perm: off the whole site for good
 create table if not exists public.bans (
   user_id uuid primary key references public.profiles on delete cascade,
   reason text not null default '',
@@ -138,6 +138,61 @@ create table if not exists public.ban_requests (
 );
 create unique index if not exists ban_requests_open on public.ban_requests (target) where status = 'open';
 
+alter table public.bans add column if not exists kind text not null default 'soft';
+alter table public.bans add column if not exists until timestamptz;
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'bans_kind' and conrelid = 'public.bans'::regclass) then
+    alter table public.bans add constraint bans_kind check (kind in ('soft', 'temp', 'perm') and (kind <> 'temp' or until is not null) and (kind <> 'perm' or until is null));
+  end if;
+end $$;
+-- a ban stops counting by itself when its time is up
+create or replace view public.live_bans with (security_invoker = on) as
+  select user_id, reason, created_at, kind, until from public.bans where until is null or until > now();
+alter table public.ban_requests add column if not exists kind text not null default 'soft' check (kind in ('soft', 'temp', 'perm'));
+alter table public.ban_requests add column if not exists minutes int;
+
+-- one appeal per ban. ban_at says which ban it was
+create table if not exists public.appeals (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references public.profiles on delete cascade,
+  ban_at timestamptz not null,
+  kind text not null,
+  reason text not null default '',
+  body text not null,
+  reply text not null default '',
+  status text not null default 'open' check (status in ('open', 'accepted', 'declined')),
+  done_by uuid references public.profiles on delete set null,
+  at timestamptz not null default now(),
+  unique (user_id, ban_at)
+);
+create index if not exists appeals_at on public.appeals (status, at desc);
+
+-- deleting a banned account does not end the ban. Only a scrambled copy of the email is kept, never the email
+create table if not exists public.ban_marks (
+  mark text primary key,
+  kind text not null,
+  reason text not null,
+  until timestamptz,
+  created_at timestamptz not null
+);
+
+-- which version of the rules, terms and privacy policy each player agreed to
+create table if not exists public.agreements (
+  user_id uuid not null references public.profiles on delete cascade,
+  version text not null,
+  at timestamptz not null default now(),
+  primary key (user_id, version)
+);
+
+-- accounts with a proven email. done_by is the owner who did it by hand, or null if they used a code
+create table if not exists public.verified (
+  user_id uuid primary key references public.profiles on delete cascade,
+  done_by uuid references public.profiles on delete set null,
+  at timestamptz not null default now()
+);
+
+create table if not exists public.settings (key text primary key, value jsonb not null);
+
 -- Nobody can touch the tables directly. The site only uses the functions below.
 alter table public.profiles enable row level security;
 alter table public.bests enable row level security;
@@ -152,8 +207,19 @@ alter table public.flags enable row level security;
 alter table public.events enable row level security;
 alter table public.suggestions enable row level security;
 alter table public.ban_requests enable row level security;
+alter table public.appeals enable row level security;
+alter table public.ban_marks enable row level security;
+alter table public.agreements enable row level security;
+alter table public.verified enable row level security;
+alter table public.settings enable row level security;
+revoke all on public.live_bans, public.appeals, public.ban_marks, public.agreements, public.verified, public.settings from anon, authenticated;
 revoke all on public.profiles, public.bests, public.dailies, public.saves, public.staff, public.bans, public.voids, public.mod_log, public.lives, public.flags from anon, authenticated;
 revoke all on public.events, public.suggestions, public.ban_requests from anon, authenticated;
+
+create or replace function public.email_mark(p_email text) returns text
+language sql immutable set search_path = '' as $$
+  select encode(sha256(convert_to('rarebit:' || lower(btrim(coalesce(p_email, ''))), 'UTF8')), 'hex');
+$$;
 
 -- every new account gets a profile with the username it signed up with
 create or replace function public.new_user() returns trigger
@@ -166,6 +232,12 @@ begin
   insert into public.profiles (id, name)
   values (new.id, left(btrim(regexp_replace(coalesce(new.raw_user_meta_data->>'name', ''), '\s+', ' ', 'g')), 24));
   insert into public.events (user_id, kind, detail) values (new.id, 'signup', coalesce(new.email, ''));
+  if new.raw_user_meta_data->>'agreed' ~ '^[0-9-]{4,20}$' then
+    insert into public.agreements (user_id, version) values (new.id, new.raw_user_meta_data->>'agreed') on conflict do nothing;
+  end if;
+  insert into public.bans (user_id, reason, kind, until, created_at)
+    select new.id, m.reason, m.kind, m.until, m.created_at from public.ban_marks m
+    where m.mark = public.email_mark(new.email) and (m.until is null or m.until > now());
   return new;
 end $$;
 drop trigger if exists on_new_user on auth.users;
@@ -188,6 +260,24 @@ language sql security definer set search_path = '' as $$
   on conflict (user_id, game, why) do update set detail = excluded.detail, times = f.times + 1, at = now();
 $$;
 
+-- banned from the whole site right now?
+create or replace function public.off_site(p_id uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select exists (select 1 from public.live_bans where user_id = p_id and kind <> 'soft');
+$$;
+create or replace function public.needs_verify(p_id uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce((select value = 'true'::jsonb from public.settings where key = 'require_verify'), false)
+    and not exists (select 1 from public.verified where user_id = p_id)
+    and not exists (select 1 from public.staff where user_id = p_id and role = 'owner');
+$$;
+create or replace function public.must_be_ok() returns void
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if not exists (select 1 from public.agreements where user_id = auth.uid()) then raise exception 'Agree to the rules first. Refresh the page.'; end if;
+  if public.needs_verify(auth.uid()) then raise exception 'Verify your email first.'; end if;
+end $$;
+
 -- impossible scores are dropped and flagged without telling the sender
 create or replace function public.post_score(p_game text, p_best int, p_answers int, p_day date, p_score int, p_count int) returns void
 language plpgsql security definer set search_path = '' as $$
@@ -198,7 +288,8 @@ declare
   play double precision;
 begin
   if uid is null then raise exception 'not logged in'; end if;
-  if exists (select 1 from public.bans where user_id = uid) then raise exception 'You are banned from the leaderboard.'; end if;
+  if exists (select 1 from public.live_bans where user_id = uid) then raise exception 'You are banned from the leaderboard.'; end if;
+  perform public.must_be_ok();
   top := case when p_game in ('general', 'pokemon', 'anime', 'games') then 1000 when p_game = 'longhaul' then 400 end;
   if top is null then raise exception 'unknown game'; end if;
 
@@ -241,9 +332,9 @@ returns table (user_id uuid, game text, name text, best int, cars int, day date,
 language sql stable security definer set search_path = '' as $$
   with g as (select unnest(p_games) as game),
   who as (
-    select g.game, t.user_id from g cross join lateral (select b.user_id from public.bests b where b.game = g.game and not exists (select 1 from public.bans x where x.user_id = b.user_id) order by b.best desc limit 50) t
+    select g.game, t.user_id from g cross join lateral (select b.user_id from public.bests b where b.game = g.game and not exists (select 1 from public.live_bans x where x.user_id = b.user_id) order by b.best desc limit 50) t
     union
-    select g.game, t.user_id from g cross join lateral (select d.user_id from public.dailies d where d.game = g.game and d.day = p_day and not exists (select 1 from public.bans x where x.user_id = d.user_id) order by d.score desc limit 50) t
+    select g.game, t.user_id from g cross join lateral (select d.user_id from public.dailies d where d.game = g.game and d.day = p_day and not exists (select 1 from public.live_bans x where x.user_id = d.user_id) order by d.score desc limit 50) t
     union
     select g.game, auth.uid() from g where auth.uid() is not null
   )
@@ -252,7 +343,7 @@ language sql stable security definer set search_path = '' as $$
   join public.profiles p on p.id = w.user_id
   left join public.bests b on b.user_id = w.user_id and b.game = w.game
   left join public.dailies d on d.user_id = w.user_id and d.game = w.game and d.day = p_day
-  where (b.best is not null or d.score is not null) and not exists (select 1 from public.bans x where x.user_id = w.user_id);
+  where (b.best is not null or d.score is not null) and not exists (select 1 from public.live_bans x where x.user_id = w.user_id);
 $$;
 
 create or replace function public.load_save() returns table (data jsonb, updated_at timestamptz)
@@ -273,15 +364,20 @@ end $$;
 
 -- removes the login and, through the cascades above, everything tied to it
 create or replace function public.delete_account() returns void
-language sql security definer set search_path = '' as $$
+language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.ban_marks (mark, kind, reason, until, created_at)
+    select public.email_mark(u.email), b.kind, b.reason, b.until, b.created_at
+    from public.live_bans b join auth.users u on u.id = b.user_id where b.user_id = auth.uid()
+  on conflict (mark) do update set kind = excluded.kind, reason = excluded.reason, until = excluded.until, created_at = excluded.created_at;
   delete from auth.users where id = auth.uid();
-$$;
+end $$;
 
 -- ---------- staff ----------
 -- Every function below checks the caller's role here in the database. Hiding a button on the site is not protection.
 create or replace function public.staff_rank(p_id uuid) returns int
 language sql stable security definer set search_path = '' as $$
-  select coalesce((select case role when 'owner' then 2 else 1 end from public.staff where user_id = p_id), 0);
+  select coalesce((select case role when 'owner' then 2 else 1 end from public.staff where user_id = p_id and not public.off_site(p_id)), 0);
 $$;
 
 -- caller has to outrank the player: admins moderate players, owners moderate players and admins
@@ -295,8 +391,12 @@ end $$;
 
 create or replace function public.my_status() returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('name', p.name, 'role', s.role, 'banned', b.user_id is not null, 'reason', b.reason)
-  from public.profiles p left join public.staff s on s.user_id = p.id left join public.bans b on b.user_id = p.id
+  select jsonb_build_object('name', p.name, 'role', s.role, 'banned', b.user_id is not null, 'reason', b.reason,
+    'ban', case when b.user_id is not null then jsonb_build_object('kind', b.kind, 'until', b.until, 'reason', b.reason, 'at', b.created_at,
+      'appeal', (select jsonb_build_object('body', a.body, 'reply', a.reply, 'status', a.status) from public.appeals a where a.user_id = p.id and a.ban_at = b.created_at)) end,
+    'agreed', coalesce((select jsonb_agg(g.version) from public.agreements g where g.user_id = p.id), '[]'::jsonb),
+    'verified', exists (select 1 from public.verified v where v.user_id = p.id), 'verify', public.needs_verify(p.id))
+  from public.profiles p left join public.staff s on s.user_id = p.id left join public.live_bans b on b.user_id = p.id
   where p.id = auth.uid();
 $$;
 
@@ -306,10 +406,10 @@ language plpgsql stable security definer set search_path = '' as $$
 begin
   if auth.uid() is null or public.staff_rank(auth.uid()) < 1 then raise exception 'Staff only.'; end if;
   return (select coalesce(jsonb_agg(to_jsonb(t) order by t.seen desc, t.id), '[]'::jsonb) from (
-    select p.id, p.name, s.role, b.user_id is not null as banned, exists (select 1 from public.flags f where f.user_id = p.id) as flagged, coalesce(v.updated_at, p.created_at) as seen
+    select p.id, p.name, s.role, b.user_id is not null as banned, b.kind as ban, exists (select 1 from public.flags f where f.user_id = p.id) as flagged, coalesce(v.updated_at, p.created_at) as seen
     from public.profiles p
     left join public.staff s on s.user_id = p.id
-    left join public.bans b on b.user_id = p.id
+    left join public.live_bans b on b.user_id = p.id
     left join public.saves v on v.user_id = p.id
     where position(lower(btrim(coalesce(p_search, ''))) in lower(p.name)) > 0
       and case p_show when 'banned' then b.user_id is not null when 'staff' then s.user_id is not null when 'flagged' then exists (select 1 from public.flags f where f.user_id = p.id) else true end
@@ -325,7 +425,9 @@ begin
   select data into d from public.saves where user_id = p_id;
   return (select jsonb_build_object(
     'id', p.id, 'name', p.name, 'created', p.created_at, 'role', s.role,
-    'banned', b.user_id is not null, 'reason', b.reason, 'can', public.staff_rank(auth.uid()) > public.staff_rank(p.id),
+    'banned', b.user_id is not null, 'reason', b.reason, 'ban', b.kind, 'until', b.until, 'banned_at', b.created_at,
+    'verified', (select jsonb_build_object('at', v.at, 'by', (select name from public.profiles where id = v.done_by)) from public.verified v where v.user_id = p.id),
+    'agreed', (select max(g.at) from public.agreements g where g.user_id = p.id), 'can', public.staff_rank(auth.uid()) > public.staff_rank(p.id),
     'asked', (select q.reason from public.ban_requests q where q.target = p.id and q.status = 'open'),
     'own', public.staff_rank(auth.uid()) = 2 and (p.id = auth.uid() or public.staff_rank(p.id) < 2),
     'email', case when public.staff_rank(auth.uid()) = 2 then (select u.email from auth.users u where u.id = p.id) end,
@@ -341,13 +443,14 @@ begin
       from (select 'longhaul' as k, d -> 'longhaul' as r union all
             select f.key, f.value from jsonb_each(case when jsonb_typeof(d -> 'fathom') = 'object' then d -> 'fathom' else '{}'::jsonb end) f) g
       where jsonb_typeof(g.r) = 'object')
-  ) from public.profiles p left join public.staff s on s.user_id = p.id left join public.bans b on b.user_id = p.id where p.id = p_id);
+  ) from public.profiles p left join public.staff s on s.user_id = p.id left join public.live_bans b on b.user_id = p.id where p.id = p_id);
 end $$;
 
 create or replace function public.put_live(p_data jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   if auth.uid() is null then raise exception 'not logged in'; end if;
+  if public.off_site(auth.uid()) then raise exception 'You are banned.'; end if;
   if jsonb_typeof(p_data) <> 'object' or octet_length(p_data::text) > 4000 then raise exception 'too big'; end if;
   insert into public.lives as l (user_id, data, at) values (auth.uid(), p_data, clock_timestamp())
   on conflict (user_id) do update set data = excluded.data, at = excluded.at,
@@ -363,9 +466,9 @@ language plpgsql stable security definer set search_path = '' as $$
 begin
   if auth.uid() is null or public.staff_rank(auth.uid()) < 1 then raise exception 'Staff only.'; end if;
   return (select coalesce(jsonb_agg(to_jsonb(t) order by t.name), '[]'::jsonb) from (
-    select p.id, p.name, s.role, b.user_id is not null as banned, l.data -> 'g' as game, l.data -> 'm' as mode
+    select p.id, p.name, s.role, b.user_id is not null as banned, b.kind as ban, l.data -> 'g' as game, l.data -> 'm' as mode
     from public.lives l join public.profiles p on p.id = l.user_id
-    left join public.staff s on s.user_id = p.id left join public.bans b on b.user_id = p.id
+    left join public.staff s on s.user_id = p.id left join public.live_bans b on b.user_id = p.id
     where l.at > now() - interval '45 seconds' order by l.at desc limit 100) t);
 end $$;
 
@@ -395,20 +498,136 @@ language sql stable security definer set search_path = '' as $$
   group by 1, 2, 3 order by 4 desc, 5 desc, 1, 2, 3 limit 300;
 $$;
 
-create or replace function public.admin_ban(p_id uuid, p_on boolean, p_reason text) returns void
+drop function if exists public.admin_ban(uuid, boolean, text);
+-- p_minutes null means no end. A temp ban has to have one
+create or replace function public.owner_ban(p_id uuid, p_kind text, p_minutes int, p_reason text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare why text := left(btrim(coalesce(p_reason, '')), 200); ends timestamptz;
+begin
+  if public.staff_rank(auth.uid()) < 2 then raise exception 'Owners only.'; end if;
+  perform public.must_outrank(p_id);
+  if p_kind is null or p_kind not in ('soft', 'temp', 'perm') then raise exception 'Pick a kind of ban.'; end if;
+  if p_kind = 'perm' then p_minutes := null; end if;
+  if p_kind = 'temp' and p_minutes is null then raise exception 'A duration ban needs a length.'; end if;
+  if p_minutes is not null and p_minutes not between 1 and 5256000 then raise exception 'Between 1 minute and 10 years.'; end if;
+  ends := now() + p_minutes * interval '1 minute';
+  insert into public.bans (user_id, reason, kind, until, created_at) values (p_id, why, p_kind, ends, clock_timestamp())
+  on conflict (user_id) do update set reason = excluded.reason, kind = excluded.kind, until = excluded.until, created_at = excluded.created_at;
+  update public.ban_requests set status = 'accepted', done_by = auth.uid(), done_at = now() where target = p_id and status = 'open';
+  update public.appeals set status = 'declined', reply = 'Replaced by a new ban.', done_by = auth.uid() where user_id = p_id and status = 'open';
+  insert into public.mod_log (actor, target, action, detail) values (auth.uid(), p_id, case p_kind when 'soft' then 'soft banned' when 'temp' then 'banned for a while' else 'banned forever' end,
+    case when ends is null then 'no end' else 'until ' || to_char(ends at time zone 'UTC', 'YYYY-MM-DD HH24:MI') || ' UTC' end || case when why <> '' then '. ' || why else '' end);
+  perform realtime.send('{}'::jsonb, 'status', 'play:' || p_id, true);
+end $$;
+
+create or replace function public.owner_unban(p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if public.staff_rank(auth.uid()) < 2 then raise exception 'Owners only.'; end if;
+  perform public.must_outrank(p_id);
+  delete from public.bans where user_id = p_id;
+  delete from public.ban_marks where mark = (select public.email_mark(email) from auth.users where id = p_id);
+  update public.appeals set status = 'accepted', done_by = auth.uid() where user_id = p_id and status = 'open';
+  insert into public.mod_log (actor, target, action) values (auth.uid(), p_id, 'unbanned');
+  perform realtime.send('{}'::jsonb, 'status', 'play:' || p_id, true);
+end $$;
+
+-- ---------- appeals ----------
+create or replace function public.send_appeal(p_body text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare b public.bans%rowtype; t text := btrim(coalesce(p_body, ''));
+begin
+  if auth.uid() is null then raise exception 'Log in first.'; end if;
+  select * into b from public.bans where user_id = auth.uid() and (until is null or until > now());
+  if b.user_id is null then raise exception 'You are not banned.'; end if;
+  if char_length(t) not between 10 and 1000 then raise exception 'Write 10 to 1,000 characters.'; end if;
+  insert into public.appeals (user_id, ban_at, kind, reason, body) values (auth.uid(), b.created_at, b.kind, b.reason, t) on conflict do nothing;
+  if not found then raise exception 'You already appealed this ban.'; end if;
+  insert into public.events (user_id, kind, detail) values (auth.uid(), 'appeal', left(t, 200));
+end $$;
+
+create or replace function public.staff_appeals(p_show text, p_before timestamptz) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if auth.uid() is null or public.staff_rank(auth.uid()) < 1 then raise exception 'Staff only.'; end if;
+  return (select coalesce(jsonb_agg(to_jsonb(t) order by t.at desc), '[]'::jsonb) from (
+    select a.id, a.body, a.reply, a.status, a.kind, a.reason, a.at, a.ban_at, a.user_id as player, p.name, d.name as done
+    from public.appeals a join public.profiles p on p.id = a.user_id left join public.profiles d on d.id = a.done_by
+    where a.status = p_show and (p_before is null or a.at < p_before) order by a.at desc limit 51) t);
+end $$;
+
+-- yes ends the ban. no keeps it, with a reply they can read
+create or replace function public.owner_answer_appeal(p_id bigint, p_yes boolean, p_reply text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare a public.appeals%rowtype;
+begin
+  if auth.uid() is null or public.staff_rank(auth.uid()) < 2 then raise exception 'Owners only.'; end if;
+  select * into a from public.appeals where id = p_id and status = 'open' for update;
+  if a.id is null then raise exception 'That one is already answered.'; end if;
+  update public.appeals set status = case when p_yes then 'accepted' else 'declined' end, reply = left(btrim(coalesce(p_reply, '')), 300), done_by = auth.uid() where id = p_id;
+  insert into public.mod_log (actor, target, action, detail) values (auth.uid(), a.user_id, case when p_yes then 'accepted an appeal' else 'declined an appeal' end, left(btrim(coalesce(p_reply, '')), 200));
+  if p_yes then perform public.owner_unban(a.user_id); else perform realtime.send('{}'::jsonb, 'status', 'play:' || a.user_id, true); end if;
+end $$;
+
+-- ---------- rules and verified emails ----------
+create or replace function public.agree(p_version text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then raise exception 'Log in first.'; end if;
+  if coalesce(p_version, '') !~ '^[0-9-]{4,20}$' then raise exception 'unknown version'; end if;
+  insert into public.agreements (user_id, version) values (auth.uid(), p_version) on conflict do nothing;
+end $$;
+
+-- true when this login was made with a code or link sent to the account's email. The login token says how, and it cannot be faked
+create or replace function public.verify_me() returns boolean
+language plpgsql security definer set search_path = '' as $$
+declare c jsonb := coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb;
+begin
+  if auth.uid() is null then return false; end if;
+  if exists (select 1 from public.verified where user_id = auth.uid()) then return true; end if;
+  if jsonb_typeof(c -> 'amr') <> 'array' or not exists (select 1 from jsonb_array_elements(c -> 'amr') m where m ->> 'method' in ('otp', 'magiclink')) then return false; end if;
+  insert into public.verified (user_id) values (auth.uid()) on conflict do nothing;
+  insert into public.events (user_id, kind) values (auth.uid(), 'verified');
+  -- an owner getting a code proves the emails work, so from then on everybody needs one. Owners can switch it off in the panel
+  if public.staff_rank(auth.uid()) = 2 then insert into public.settings (key, value) values ('require_verify', 'true') on conflict do nothing; end if;
+  return true;
+end $$;
+
+create or replace function public.owner_verify(p_id uuid, p_on boolean) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
   if public.staff_rank(auth.uid()) < 2 then raise exception 'Owners only.'; end if;
   perform public.must_outrank(p_id);
   if p_on then
-    insert into public.bans (user_id, reason) values (p_id, left(btrim(coalesce(p_reason, '')), 200))
-    on conflict (user_id) do update set reason = excluded.reason;
-    update public.ban_requests set status = 'accepted', done_by = auth.uid(), done_at = now() where target = p_id and status = 'open';
-  else
-    delete from public.bans where user_id = p_id;
-  end if;
-  insert into public.mod_log (actor, target, action, detail) values (auth.uid(), p_id, case when p_on then 'banned' else 'unbanned' end, left(btrim(coalesce(p_reason, '')), 200));
+    insert into public.verified (user_id, done_by) values (p_id, auth.uid()) on conflict do nothing;
+    update auth.users set email_confirmed_at = now() where id = p_id and email_confirmed_at is null;
+  else delete from public.verified where user_id = p_id; end if;
+  insert into public.mod_log (actor, target, action) values (auth.uid(), p_id, case when p_on then 'verified the email' else 'removed the verified mark' end);
+  perform realtime.send('{}'::jsonb, 'status', 'play:' || p_id, true);
 end $$;
+
+-- p_on null only reads it
+create or replace function public.owner_verify_rule(p_on boolean) returns boolean
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null or public.staff_rank(auth.uid()) < 2 then raise exception 'Owners only.'; end if;
+  if p_on is not null then
+    if p_on and not exists (select 1 from public.verified where done_by is null) then raise exception 'Verify your own email with a code first. That proves the emails work, so nobody gets locked out.'; end if;
+    insert into public.settings (key, value) values ('require_verify', to_jsonb(p_on)) on conflict (key) do update set value = excluded.value;
+    insert into public.mod_log (actor, action, detail) values (auth.uid(), 'verified emails', case when p_on then 'required' else 'not required' end);
+  end if;
+  return coalesce((select value = 'true'::jsonb from public.settings where key = 'require_verify'), false);
+end $$;
+
+-- a changed email has to be proven again
+create or replace function public.email_changed() returns trigger
+language plpgsql security definer set search_path = '' as $$
+begin
+  if new.email is distinct from old.email then delete from public.verified where user_id = new.id; end if;
+  return new;
+end $$;
+drop trigger if exists on_email_changed on auth.users;
+create trigger on_email_changed after update of email on auth.users for each row execute function public.email_changed();
 
 create or replace function public.admin_rename(p_id uuid, p_name text) returns void
 language plpgsql security definer set search_path = '' as $$
@@ -449,7 +668,7 @@ begin
   if p_role is null then
     delete from public.staff where user_id = p_id;
   elsif p_role in ('owner', 'admin') then
-    if exists (select 1 from public.bans where user_id = p_id) then raise exception 'Unban them first.'; end if;
+    if exists (select 1 from public.live_bans where user_id = p_id) then raise exception 'Unban them first.'; end if;
     insert into public.staff (user_id, role) values (p_id, p_role) on conflict (user_id) do update set role = excluded.role;
   else raise exception 'unknown role'; end if;
   insert into public.mod_log (actor, target, action, detail) values (auth.uid(), p_id, 'role', coalesce(case when p_role = 'admin' then 'staff' else p_role end, 'removed'));
@@ -626,6 +845,7 @@ begin
     values (auth.uid(), 'visit', left(coalesce(h ->> 'cf-connecting-ip', split_part(h ->> 'x-forwarded-for', ',', 1)), 60), left(coalesce(h ->> 'user-agent', ''), 300), spot);
   end if;
   delete from public.events where at < now() - interval '30 days';
+  delete from public.ban_marks where until < now();
 end $$;
 
 create or replace function public.log_out() returns void
@@ -676,7 +896,8 @@ language plpgsql security definer set search_path = '' as $$
 declare a text := btrim(regexp_replace(coalesce(p_topic, ''), '\s+', ' ', 'g')); b text := btrim(coalesce(p_body, ''));
 begin
   if auth.uid() is null then raise exception 'Log in first.'; end if;
-  if exists (select 1 from public.bans where user_id = auth.uid()) then raise exception 'Banned accounts cannot send suggestions.'; end if;
+  if exists (select 1 from public.live_bans where user_id = auth.uid()) then raise exception 'Banned accounts cannot send suggestions.'; end if;
+  perform public.must_be_ok();
   if char_length(a) not between 3 and 60 then raise exception 'The topic has to be 3 to 60 characters.'; end if;
   if char_length(b) not between 10 and 1000 then raise exception 'The idea has to be 10 to 1,000 characters.'; end if;
   perform pg_advisory_xact_lock(hashtext('suggest' || auth.uid()));
@@ -725,14 +946,16 @@ begin
 end $$;
 
 -- ---------- ban requests ----------
-create or replace function public.staff_ask_ban(p_id uuid, p_reason text) returns void
+drop function if exists public.staff_ask_ban(uuid, text);
+create or replace function public.staff_ask_ban(p_id uuid, p_reason text, p_kind text, p_minutes int) returns void
 language plpgsql security definer set search_path = '' as $$
 declare why text := left(btrim(coalesce(p_reason, '')), 200);
 begin
   perform public.must_outrank(p_id);
   if why = '' then raise exception 'Say why.'; end if;
-  if exists (select 1 from public.bans where user_id = p_id) then raise exception 'They are already banned.'; end if;
-  insert into public.ban_requests (target, asked_by, reason) values (p_id, auth.uid(), why) on conflict do nothing;
+  if p_kind is null or p_kind not in ('soft', 'temp', 'perm') or (p_kind = 'temp' and p_minutes is null) or p_minutes not between 1 and 5256000 then raise exception 'Pick a kind and a length.'; end if;
+  if exists (select 1 from public.live_bans where user_id = p_id) then raise exception 'They are already banned.'; end if;
+  insert into public.ban_requests (target, asked_by, reason, kind, minutes) values (p_id, auth.uid(), why, p_kind, case when p_kind <> 'perm' then p_minutes end) on conflict do nothing;
   if not found then raise exception 'Somebody already asked for that.'; end if;
   insert into public.mod_log (actor, target, action, detail) values (auth.uid(), p_id, 'asked for a ban', why);
 end $$;
@@ -742,7 +965,7 @@ language plpgsql stable security definer set search_path = '' as $$
 begin
   if auth.uid() is null or public.staff_rank(auth.uid()) < 1 then raise exception 'Staff only.'; end if;
   return (select coalesce(jsonb_agg(to_jsonb(t) order by t.status = 'open' desc, t.at desc), '[]'::jsonb) from (
-    select q.id, q.reason, q.status, q.at, q.target as player, p.name, a.name as asked, d.name as done
+    select q.id, q.reason, q.kind, q.minutes, q.status, q.at, q.target as player, p.name, a.name as asked, d.name as done
     from public.ban_requests q join public.profiles p on p.id = q.target left join public.profiles a on a.id = q.asked_by left join public.profiles d on d.id = q.done_by
     order by q.status = 'open' desc, q.at desc limit 60) t);
 end $$;
@@ -754,7 +977,7 @@ begin
   if auth.uid() is null or public.staff_rank(auth.uid()) < 2 then raise exception 'Owners only.'; end if;
   select * into q from public.ban_requests where id = p_id and status = 'open' for update;
   if q.id is null then raise exception 'That one is already answered.'; end if;
-  if p_yes then perform public.admin_ban(q.target, true, q.reason);
+  if p_yes then perform public.owner_ban(q.target, q.kind, q.minutes, q.reason);
   else
     update public.ban_requests set status = 'declined', done_by = auth.uid(), done_at = now() where id = p_id;
     insert into public.mod_log (actor, target, action, detail) values (auth.uid(), q.target, 'declined a ban', q.reason);
@@ -767,26 +990,30 @@ language plpgsql stable security definer set search_path = '' as $$
 begin
   if auth.uid() is null or public.staff_rank(auth.uid()) < 1 then raise exception 'Staff only.'; end if;
   return jsonb_build_object('ideas', (select count(*) from public.suggestions where status = case when public.staff_rank(auth.uid()) = 2 then 'requested' else 'new' end),
-    'bans', (select count(*) from public.ban_requests where status = 'open'));
+    'bans', (select count(*) from public.ban_requests where status = 'open'), 'appeals', (select count(*) from public.appeals where status = 'open'));
 end $$;
 
 revoke execute on function public.new_user(), public.name_free(text), public.my_name(), public.post_score(text, int, int, date, int, int),
   public.leaderboard(text[], date), public.load_save(), public.put_save(jsonb), public.delete_account(),
-  public.staff_rank(uuid), public.must_outrank(uuid), public.my_status(), public.admin_players(text, text, int), public.admin_player(uuid), public.admin_ban(uuid, boolean, text),
+  public.staff_rank(uuid), public.must_outrank(uuid), public.my_status(), public.admin_players(text, text, int), public.admin_player(uuid), public.owner_ban(uuid, text, int, text),
   public.admin_rename(uuid, text), public.admin_clear(uuid, text), public.admin_role(uuid, text), public.admin_log(),
   public.put_live(jsonb), public.admin_live(), public.admin_watch(uuid), public.miss_report(int),
   public.note_flag(uuid, text, text, text), public.owner_over(uuid), public.live_ok(text, boolean), public.admin_type(uuid, text), public.admin_unflag(uuid), public.owner_joined(uuid, timestamptz), public.owner_best(uuid, text, int, int),
   public.owner_daily(uuid, text, date, int, int), public.owner_login_check(uuid), public.owner_login_done(uuid, text) from public, anon, authenticated;
 grant execute on function public.name_free(text), public.leaderboard(text[], date) to anon, authenticated;
 grant execute on function public.my_name(), public.post_score(text, int, int, date, int, int), public.load_save(), public.put_save(jsonb), public.delete_account() to authenticated;
-grant execute on function public.my_status(), public.admin_players(text, text, int), public.admin_player(uuid), public.admin_ban(uuid, boolean, text),
+grant execute on function public.my_status(), public.admin_players(text, text, int), public.admin_player(uuid), public.owner_ban(uuid, text, int, text),
   public.admin_rename(uuid, text), public.admin_clear(uuid, text), public.admin_role(uuid, text), public.admin_log(),
   public.put_live(jsonb), public.admin_live(), public.admin_watch(uuid), public.live_ok(text, boolean), public.admin_type(uuid, text),
   public.admin_unflag(uuid), public.owner_joined(uuid, timestamptz), public.owner_best(uuid, text, int, int),
   public.owner_daily(uuid, text, date, int, int), public.owner_login_check(uuid), public.owner_login_done(uuid, text) to authenticated;
 revoke execute on function public.log_login(), public.log_score(), public.log_visit(text, text), public.log_out(), public.log_answers(jsonb), public.owner_logs(text, text, timestamptz), public.send_suggestion(text, text), public.my_suggestions(),
-  public.staff_suggestions(text, timestamptz), public.staff_ask_suggestion(bigint), public.owner_answer_suggestion(bigint, boolean), public.staff_ask_ban(uuid, text),
+  public.staff_suggestions(text, timestamptz), public.staff_ask_suggestion(bigint), public.owner_answer_suggestion(bigint, boolean), public.staff_ask_ban(uuid, text, text, int),
   public.staff_ban_requests(), public.owner_answer_ban(bigint, boolean), public.panel_counts() from public, anon, authenticated;
 grant execute on function public.log_visit(text, text), public.log_out(), public.log_answers(jsonb), public.owner_logs(text, text, timestamptz), public.send_suggestion(text, text), public.my_suggestions(),
-  public.staff_suggestions(text, timestamptz), public.staff_ask_suggestion(bigint), public.owner_answer_suggestion(bigint, boolean), public.staff_ask_ban(uuid, text),
+  public.staff_suggestions(text, timestamptz), public.staff_ask_suggestion(bigint), public.owner_answer_suggestion(bigint, boolean), public.staff_ask_ban(uuid, text, text, int),
   public.staff_ban_requests(), public.owner_answer_ban(bigint, boolean), public.panel_counts() to authenticated;
+revoke execute on function public.email_mark(text), public.off_site(uuid), public.needs_verify(uuid), public.must_be_ok(), public.email_changed(), public.owner_unban(uuid), public.send_appeal(text), public.staff_appeals(text, timestamptz), public.owner_answer_appeal(bigint, boolean, text), public.agree(text), public.verify_me(),
+  public.owner_verify(uuid, boolean), public.owner_verify_rule(boolean) from public, anon, authenticated;
+grant execute on function public.owner_unban(uuid), public.send_appeal(text), public.staff_appeals(text, timestamptz), public.owner_answer_appeal(bigint, boolean, text), public.agree(text), public.verify_me(),
+  public.owner_verify(uuid, boolean), public.owner_verify_rule(boolean) to authenticated;

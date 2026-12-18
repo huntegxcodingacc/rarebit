@@ -1,5 +1,12 @@
 // Patch notes. Newest goes on top. A new id makes the popup show once for everybody.
 window.NOTES = [
+  {id: '2026-12-18b', date: 'December 18, 2026, part 2', list: {
+    'NEW': [
+      'There are rules, terms and a privacy policy now. Everybody has to agree to them once.',
+      'You can verify your email from the Account menu. It may be required later.',
+      'If you get banned, a popup tells you why and when it ends, and you can appeal it right there.',
+    ],
+  }},
   {id: '2026-12-18', date: 'December 18, 2026', list: {
     'NEW': [
       '2,000 new Fathom prompts, 500 in each game.',

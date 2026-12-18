@@ -9,6 +9,9 @@ window.SITE = {
   // and changes the ads line on the privacy page. wall true = no playing until the blocker is off.
   ads: {on: false, wall: true},
 
+  // An email or link people can reach you at. It shows on the rules, terms and privacy pages.
+  contact: '',
+
   // Paste your link between the quotes. Buttons with no link stay hidden.
   donate: [
     {name: 'Ko-fi', url: ''},
