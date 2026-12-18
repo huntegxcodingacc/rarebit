@@ -30,7 +30,7 @@
 <dialog id="dboard"><div class="dh"><h2>Leaderboard</h2><button type="button" class="btn ic x" aria-label="Close"></button></div><p id="lm" role="status"></p><h3>Today's daily</h3><ol class="list" id="b-daily"></ol><h3>Endless, best train</h3><ol class="list" id="b-endless"></ol></dialog>
 <dialog id="dhelp"><div class="dh"><h2>How to play</h2><button type="button" class="btn ic x" aria-label="Close"></button></div>
  <p>You get an answer. Type a question it fits, without using the answer itself. The rarer the question, the better the car.</p>
- <p>You have 1:30 per station. A miss costs nothing, so keep trying. Running out of time costs your newest car.</p>
+ <p>You have <span id="lim">1:30</span> per station. A miss costs nothing, so keep trying. Running out of time costs your newest car.</p>
  <p>Daily is seven answers, the same for everyone, one run a day. Endless never stops and needs an account.</p>
  <p>Questions are checked against a bank of <span id="nb"></span>, by key words. Click a car on the track to see what you asked.</p></dialog>
 <script src="assets/config.js"></script>
@@ -42,7 +42,8 @@
 <script src="assets/match.js"></script>
 <script>
 {
-const LH=window.LONGHAUL,{INK,mk,CW,CH,CARS,ENG}=TRAIN,{beep}=UI,$=id=>document.getElementById(id),KEY='longhaul-game',N=7,SECS=90;
+const LH=window.LONGHAUL,{INK,mk,CW,CH,CARS,ENG}=TRAIN,{beep}=UI,$=id=>document.getElementById(id),KEY='longhaul-game',N=7;let SECS=90;
+function mmss(n){return(n/60|0)+':'+String(n%60).padStart(2,'0')}
 const T=[{n:'Gravel hopper',v:10,c:'#9a9daa'},{n:'Boxcar',v:25,c:'#c4603f'},{n:'Tanker',v:50,c:'#4fb6a6'},{n:'Dining car',v:100,c:'#5b8fe0'},{n:'Observation dome',v:200,c:'#b58cf0'},{n:'Gold vault',v:400,c:'#ffc24d'}];
 const RARE=['The obvious one','Most people know it','Decent pull','Uncommon','Rare','Almost nobody asks'];
 // the daily leaves out the fan categories; endless has everything
@@ -187,7 +188,7 @@ function stats(){
  const r=run(),daily=mode==='daily';$('worth').textContent=money(r.worth);
  $('hl').textContent=daily?'STOPS':'CARS';$('cars').hidden=daily;$('cars').textContent=r.n;$('stops').hidden=!daily;
  if(daily){const l=D.log||[];$('stops').innerHTML=Array.from({length:N},(_,i)=>l[i]>=0?`<i style="background:${T[l[i]].c}"></i>`:`<i class="${i<D.i?'no':''}"></i>`).join('');$('stops').setAttribute('aria-label',`${D.i} of ${N} done`)}
- $('hd').textContent=daily?'DAILY':'ENDLESS';if(window.UI&&UI.boss){UI.boss(boss);UI.busy=()=>!!cur()&&!done&&!veil};$('hr').textContent=daily?D.over?'DONE':`STATION ${Math.min(N,D.i+(done?0:1))} OF ${N}`:user?'BEST '+money(S.best):'';
+ $('hd').textContent=daily?'DAILY':'ENDLESS';if(window.UI&&UI.boss){UI.boss(boss);UI.busy=()=>!!cur()&&!done&&!veil;UI.game=()=>'longhaul'};$('hr').textContent=daily?D.over?'DONE':`STATION ${Math.min(N,D.i+(done?0:1))} OF ${N}`:user?'BEST '+money(S.best):'';
 }
 function cars(){
  const C=run().cars;$('lh').textContent=mode==='daily'?"Today's cars":'Your cars';
@@ -201,7 +202,7 @@ function show(){done=false;panes('ask');veil=mode==='endless'&&document.activeEl
 function dailyPanel(){
  done=false;panes('dp');$('clock').hidden=true;D.over?sign('Your train is worth',money(D.worth)):sign('Next answer','? ? ?');$('tick').classList.remove('low');
  $('dt').textContent=D.over?'End of the daily':D.i?`Station ${D.i+1} of ${N}`:"Today's daily";
- $('dd').textContent=D.over?`${D.n} ${D.n===1?'car':'cars'} made it.${user?'':' Log in to post it on the leaderboard.'}`:D.i?'Your train is waiting.':'Seven answers, the same for everyone. 1:30 each, one run a day.';
+ $('dd').textContent=D.over?`${D.n} ${D.n===1?'car':'cars'} made it.${user?'':' Log in to post it on the leaderboard.'}`:D.i?'Your train is waiting.':'Seven answers, the same for everyone. '+mmss(SECS)+' each, one run a day.';
  $('dgo').hidden=D.over;$('dgo').textContent=D.i?'CONTINUE':'START';$('dcopy').hidden=$('dlb').hidden=$('dn').hidden=!D.over;lastTry=null;shout();
  msg(D.over?"That's the whole line. Same time tomorrow.":D.i?'Still here? Good. So is the train.':'Daily run. Try not to lose any cars.');stats();
 }
@@ -314,7 +315,7 @@ $('b-board').onclick=$('dlb').onclick=board;
 $('b-cars').onclick=()=>$('dcars').showModal();$('b-help').onclick=()=>$('dhelp').showModal();
 // ---------- account ----------
 let quiet=false,first=true;
-UI.busy=()=>true;UI.summary=()=>`Best train: ${money(S.best)}, ${S.bestN} cars`;UI.beforeLogout=save;$('lopen').onclick=UI.openLogin;
+UI.busy=()=>true;UI.onInfo(i=>{SECS=(i.secs||{}).longhaul||90;$('lim').textContent=mmss(SECS);for(const[g,a,q,,t,k]of i.tweaks||[])if(g==='longhaul')k==='off'?LH.off(a,q):LH.add(a,t,q)});UI.summary=()=>`Best train: ${money(S.best)}, ${S.bestN} cars`;UI.beforeLogout=save;$('lopen').onclick=UI.openLogin;
 size();
 UI.onUser(u=>{quiet=!!user&&!u;user=u;loadS();judged='';sync();route(true);quiet=false;
  if(first){first=false;let p=performance.now();const loop=n=>{requestAnimationFrame(loop);if(n-p<30)return;const dt=Math.min(.1,(n-p)/1000);p=n;draw(n,dt)};requestAnimationFrame(loop)}});

@@ -66,5 +66,17 @@ window.LONGHAUL = (() => {
     if (m.length) return m.length > 2 ? m[m.length - 1] : m[0];
     return find(a, q, true).sort((x, y) => x.t - y.t)[0] || null;
   }
-  return {bank, cats, norm, leaks, find, judge};
+  // answers added or switched off from the control room. Same spelling as a line in bank.js, without the number
+  function add(a, t, line) {
+    const e = bank.get(a); if (!e) return false; const need = [];
+    const text = line.trim().replace(/\?+$/, '').split(' ').map(w => {
+      const alts = w.replace(/^\*/, '').split('/');
+      if (w[0] === '*') need.push(alts.map(a => ({w: norm(a.replace(/_/g, ' ')).split(' ').map(stem), j: norm(a.replace(/_/g, ' ')).replace(/ /g, '')})));
+      return (w[0] === '*' ? alts[0] : w).replace(/_/g, ' ');
+    }).join(' ') + '?';
+    if (!need.length || e.facts.some(f => f.text === text)) return false;
+    e.facts.push({t, need, text}); e.facts.sort((x, y) => x.t - y.t); for (const g of need) for (const x of g) uses[x.j] = (uses[x.j] || 0) + 1; return true;
+  }
+  function off(a, text) { const e = bank.get(a); if (e && e.facts.length > 1) { const k = e.facts.findIndex(f => f.text === text); if (k >= 0) e.facts.splice(k, 1) } }
+  return {bank, cats, norm, leaks, find, judge, add, off};
 })();

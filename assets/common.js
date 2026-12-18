@@ -11,6 +11,8 @@ document.body.insertAdjacentHTML('beforeend',`<dialog id="pop" aria-labelledby="
  <div class="row"><button class="btn gold" id="gb">LOG IN</button><button class="btn" type="button" id="gs">MAKE AN ACCOUNT</button></div><button class="lk" type="button" id="fg" hidden>Forgot password?</button></form></dialog>
 <dialog id="acct"><div class="dh"><h2 id="an"></h2><button type="button" class="btn ic x" aria-label="Close"></button></div><p id="ae"></p><p id="ab"></p><p id="bnd" hidden></p><a class="btn gold" id="adm" href="admin.html" hidden></a><button class="btn" type="button" id="sgo" hidden>SUGGEST SOMETHING</button><button class="btn" type="button" id="vgo" hidden>VERIFY MY EMAIL</button><button class="btn" type="button" id="pgo">PATCH NOTES</button><p id="aerr" role="alert"></p><div class="row"><button class="btn grey" id="out">LOG OUT</button></div><button class="lk" type="button" id="del">Delete my account</button><p class="lg3"><a href="rules.html" target="_blank">Rules</a>, <a href="terms.html" target="_blank">Terms</a>, <a href="privacy.html" target="_blank">Privacy policy</a></p></dialog>
 <dialog id="ban" class="lock" aria-labelledby="bat"><div class="dh"><h2 id="bat"></h2></div><p id="bak"></p><dl id="bai"></dl><form id="baf"><h3>Appeal it</h3><label>Tell the owners why it should end<textarea id="bab" rows="4" minlength="10" maxlength="1000" required></textarea></label><p class="er" id="bae" role="alert"></p><div class="row"><button class="btn gold" id="bas">SEND APPEAL</button></div></form><div id="baa" hidden><h3>Your appeal</h3><p id="bawt" role="status"></p><p id="baq"></p></div><div class="row"><button class="btn gold" type="button" id="bac">KEEP PLAYING</button><button class="btn gold" type="button" id="bal">LOG IN</button><button class="btn grey lo" type="button" id="bao">LOG OUT</button></div><p class="lg3"><a href="rules.html" target="_blank">Rules</a>, <a href="terms.html" target="_blank">Terms</a>, <a href="privacy.html" target="_blank">Privacy policy</a></p></dialog>
+<dialog id="cls" class="lock" aria-labelledby="clt"><div class="dh"><h2 id="clt"></h2></div><p id="clp"></p><div class="row"><a class="btn gold" id="clg" href="games.html">OTHER GAMES</a><button class="btn" type="button" id="cll">STAFF LOG IN</button></div></dialog>
+<dialog id="note" aria-labelledby="not"><div class="dh"><h2 id="not"></h2></div><p id="nop"></p><div class="row"><button class="btn gold" type="button" id="nok">OK</button></div></dialog>
 <dialog id="agr" class="lock" aria-labelledby="agt"><form id="agf"><div class="dh"><h2 id="agt">Read this first</h2></div><p>There are rules, terms and a privacy policy now. You have to agree to them to use your account.</p><ul class="pl"><li><b>Rules:</b> no cheating, no bad usernames, no being a jerk.</li><li><b>Terms:</b> how the site works, and what happens if you break the rules.</li><li><b>Privacy policy:</b> what gets saved, like your IP address and your answers, and who can see it.</li></ul><p class="lg3"><a href="rules.html" target="_blank">Rules</a>, <a href="terms.html" target="_blank">Terms</a>, <a href="privacy.html" target="_blank">Privacy policy</a></p><label class="ck"><input id="agc" type="checkbox" required><span>I am 13 or older, I read them, and I agree to all three</span></label><p class="er" id="age2" role="alert"></p><div class="row"><button class="btn gold" id="agb">I AGREE</button><button class="btn grey lo" type="button">LOG OUT</button></div></form></dialog>
 <dialog id="ver" class="lock" aria-labelledby="vet"><form id="vef"><div class="dh"><h2 id="vet">Verify your email</h2><button type="button" class="btn ic x" id="vecx" aria-label="Close"></button></div><p>We send a code to <b id="vem"></b> to make sure it is real.</p><div class="row"><button class="btn gold" type="button" id="veg">SEND THE CODE</button></div><div id="vec" hidden><label>Code<input id="vei" inputmode="numeric" autocomplete="one-time-code" maxlength="12" pattern="[0-9 ]{6,12}" title="The number from the email" required></label><div class="row"><button class="btn gold" id="veb">VERIFY</button></div></div><p class="er" id="vee" role="alert"></p><p id="veh">Not your real email? Log out and make a new account, or ask an owner to verify you.</p><div class="row"><button class="btn grey lo" type="button" id="velo">LOG OUT</button></div></form></dialog>
 <dialog id="pn" aria-labelledby="pnt"><div class="dh"><h2 id="pnt">Patch notes</h2><button type="button" class="btn ic x" aria-label="Close"></button></div><div id="pnl2"></div><div class="row"><button class="btn gold" type="button" id="pno">GOT IT</button></div></dialog>
@@ -48,16 +50,16 @@ if($('snd'))$('snd').onclick=()=>{mute=!mute;try{localStorage.setItem('site-mute
 // ---------- account ----------
 const RANK=u=>u&&u.role?u.role==='owner'?'owner':'staff':'';
 let user=null,ready=false,signing=false,working=false,subs=[];
-const ui={icon,beep,summary:()=>'',beforeLogout(){},get user(){return user},get ready(){return ready},get rank(){return RANK(user)},busy:()=>false,notes,suggest,boss,onUser(f){subs.push(f);if(ready)f(user)},openLogin};
+const ui={icon,beep,summary:()=>'',beforeLogout(){},get user(){return user},get ready(){return ready},get rank(){return RANK(user)},busy:()=>false,game:()=>'',info:{},onInfo(f){infoF.push(f);f(ui.info)},loadInfo:()=>loadInfo(),notes,suggest,boss,onUser(f){subs.push(f);if(ready)f(user)},openLogin};
 function gateUI(){$('gt').textContent=signing?'Make an account':'Log in';$('gb').textContent=signing?'MAKE ACCOUNT':'LOG IN';$('gs').textContent=signing?'I HAVE ONE':'MAKE AN ACCOUNT';$('unl').hidden=!signing;$('un').required=$('age').required=signing;$('agel').hidden=!signing;$('fg').hidden=signing||!API.cloud;$('pw').autocomplete=signing?'new-password':'current-password';$('ge').textContent=''}
 function openLogin(){if(!$('pop').open){$('ge').textContent='';$('pop').showModal();$('em').focus()}}
 function setUser(u){user=u;ready=true;banNote();document.body.dataset.rank=RANK(u);if(u&&$('pop').open)$('pop').close();$('pw').value='';const w=$('who');if(w){w.classList.toggle('gold',!u);w.classList.toggle('grey',!!u);w.title=u?'Logged in as '+u.name:'Log in';let t=document.getElementById('rk');if(t)t.remove();if(RANK(u)&&document.body.classList.contains('site')){t=document.createElement('a');t.id='rk';t.className='btn rk';t.href='admin.html';t.textContent=RANK(u)==='owner'?'OWNER':'STAFF';t.title='Open the panel';w.before(t)}}bossOff();subs.forEach(f=>f(u))}
 $('gs').onclick=()=>{signing=!signing;gateUI();$('em').focus()};
 $('gate').onsubmit=async e=>{e.preventDefault();if(working)return;working=true;$('gb').disabled=$('gs').disabled=true;$('ge').textContent='One sec…';
- try{const f={email:$('em').value,name:$('un').value,password:$('pw').value},u=await(signing?API.signup(f):API.login(f));signing=false;gateUI();setUser(u)}catch(err){if(err.verify)askCode(err.verify,$('pw').value);else $('ge').textContent=err.message||'That did not work. Try again.'}
+ try{if(signing&&info.signups===false)throw Error('New accounts are closed right now.');const f={email:$('em').value,name:$('un').value,password:$('pw').value},u=await(signing?API.signup(f):API.login(f));signing=false;gateUI();setUser(u)}catch(err){if(err.verify)askCode(err.verify,$('pw').value);else $('ge').textContent=err.message||'That did not work. Try again.'}
  working=false;$('gb').disabled=$('gs').disabled=false};
 // the code that proves an email is real
-let vmail='',vpass='',vwait=0;
+let vmail='',vpass='',vwait=0,stale='';
 const vtick=()=>{const s=Math.ceil((vwait-Date.now())/1000);$('vr').disabled=s>0;$('vr').textContent=s>0?'SEND AGAIN, '+s:'SEND AGAIN';if(s>0)setTimeout(vtick,500)};
 function askCode(mail,pass){vmail=mail;vpass=pass;$('vm').textContent=mail;$('vc').value='';$('ve').textContent='';$('ge').textContent='';$('pop').close();$('vfy').showModal();$('vc').focus();vwait=Date.now()+60000;vtick()}
 $('vf').onsubmit=async e=>{e.preventDefault();if($('vb').disabled)return;$('vb').disabled=true;$('ve').textContent='One sec…';try{const u=await API.verify(vmail,$('vc').value,vpass);vpass='';signing=false;gateUI();$('vfy').close();setUser(u)}catch(x){$('ve').textContent=x.message}$('vb').disabled=false};
@@ -87,7 +89,17 @@ function boss(g){
 function fill(){const v=bg.get(),f=bx.querySelector('form');if(!v)return;for(const k of['round','score','time','next'])if(!f[k].dataset.mine&&document.activeElement!==f[k])f[k].value=v[k];bx.querySelector('.rn').textContent=v.most===7?'Round (1 to 7)':'Answers so far'}
 // ---------- things that block the site: bans, agreeing to the rules, verifying an email ----------
 // The database checks all of this too. These popups only explain it.
-const LEGALPAGE=/(rules|terms|privacy)(\.html)?$/.test(location.pathname),LOCKS=['ban','agr','ver'];
+const LEGALPAGE=/(rules|terms|privacy)(\.html)?$/.test(location.pathname),LOCKS=['cls','ban','agr','ver'];
+// ---------- switches from the control room ----------
+let info={},infoF=[],stamp;try{info=JSON.parse(localStorage.getItem('site-info'))||{}}catch(e){}
+if(!API.site)info={};
+function useInfo(i){info=i||{};ui.info=info;const b=info.banner,on=!!(b&&b.on&&b.text);let e=$('bnr');if(!e&&on){e=document.createElement('p');e.id='bnr';e.setAttribute('role','status');document.querySelector('header').after(e)}if(e){e.hidden=!on;e.textContent=on?b.text:''}for(const f of infoF)f(info)}
+const loadInfo=()=>{if(API.site)API.site().then(i=>{useInfo(i);const n=i.reload||0;if(stamp===undefined)stamp=n;else if(n!==stamp&&!stale)stale='r'+n}).catch(()=>{})};
+const shut=()=>{const g=ui.game?ui.game():'';if(user&&user.boss)return'';if(info.closed&&info.closed.on&&!RANK(user))return'all';return g&&(info.off||[]).includes(g)?'game':''};
+$('cll').onclick=()=>{$('cls').close();signing=false;gateUI();openLogin()};$('cls').addEventListener('cancel',e=>e.preventDefault());
+let nid=null;$('note').onclick=null;$('note').addEventListener('cancel',e=>e.preventDefault());
+$('nok').onclick=()=>{$('note').close();if(!nid)return;if(nid.m){const id=nid.m;if(user)user.message=null;API.readMessage(id).then(()=>API.recheck()).catch(()=>{})}else keep('popup-seen',String(nid.p));nid=null};
+function tellNote(){const m=user&&user.message,p=info.popup;if(m){nid={m:m.id};$('not').textContent='Message from the owner';$('nop').textContent=m.body}else if(p&&p.text&&keep('popup-seen')!==String(p.id)){nid={p:p.id};$('not').textContent=p.title||'Heads up';$('nop').textContent=p.text}else return false;$('note').showModal();return true}
 const keep=(k,v,st=localStorage)=>{try{v===undefined?0:v===null?st.removeItem(k):st.setItem(k,v);return st.getItem(k)}catch(e){return null}};
 const offSite=b=>!!b&&b.kind&&b.kind!=='soft';
 let wantVer=false,drawnBan='';
@@ -95,7 +107,7 @@ let wantVer=false,drawnBan='';
 function banNote(){if(user)keep('ban-note',offSite(user.ban)?JSON.stringify({kind:user.ban.kind,until:user.ban.until}):null)}
 function noted(){try{const n=JSON.parse(keep('ban-note'));if(!n)return null;if(n.until&&new Date(n.until)<new Date()){keep('ban-note',null);return null}return n}catch(e){return null}}
 const softKey=b=>b.at+(b.appeal?b.appeal.status:'');
-function need(){if(LEGALPAGE)return'';if(!user)return noted()&&!$('pop').open&&!$('vfy').open?'ban':'';const b=user.ban;
+function need(){if(LEGALPAGE)return'';const z=shut();if(z){if($('pop').open||$('vfy').open)return'';$('clt').textContent=z==='all'?'Closed right now':'This game is off';$('clp').textContent=z==='all'?info.closed.text||'The site is closed for a bit. Come back soon.':'It is switched off for now. Try another one.';$('clg').hidden=z==='all';$('cll').hidden=z!=='all'||!!user;return'cls'}if(!user)return noted()&&!$('pop').open&&!$('vfy').open?'ban':'';const b=user.ban;
  if(b&&b.until&&new Date(b.until)<new Date()){user.ban=null;user.banned=false;banNote();API.recheck();return''}
  if(offSite(b))return'ban';if(!free())return $('agr').open?'agr':$('ver').open?'ver':'';
  if(!user.agreed)return API.agree?'agr':'';if(user.verify||wantVer&&user.verified===false)return'ver';wantVer=false;
@@ -121,25 +133,26 @@ $('vgo').onclick=()=>{$('acct').close();wantVer=true;gate()};$('vecx').onclick=(
 let gw=0;const gtick=()=>{const s=Math.ceil((gw-Date.now())/1000);$('veg').disabled=s>0;$('veg').textContent=s>0?'SEND AGAIN, '+s:$('vec').hidden?'SEND THE CODE':'SEND AGAIN';if(s>0)setTimeout(gtick,500)};
 $('veg').onclick=async()=>{gw=Date.now()+60000;gtick();$('vee').textContent='';try{await API.sendCode();$('vec').hidden=false;$('vee').textContent='Sent. Look in spam too.';$('vei').focus()}catch(x){gw=0;$('vee').textContent=x.message}gtick()};
 $('vef').onsubmit=async e=>{e.preventDefault();if($('vec').hidden||$('veb').disabled)return;$('veb').disabled=true;$('vee').textContent='One sec…';try{await API.proveCode($('vei').value);$('vei').value='';$('vee').textContent='';wantVer=false;gate()}catch(x){$('vee').textContent=x.message}$('veb').disabled=false};
-if(API.onStatus)API.onStatus(()=>{banNote();gate()});
+if(API.onStatus)API.onStatus(()=>{if(user&&user.out){user.out=false;$('out').onclick();return}banNote();gate()});
 // ---------- patch notes: pop up once per update, and stay in the account menu ----------
 const NL=window.NOTES||[];
 function notes(){if($('acct').open)$('acct').close();$('pnl2').replaceChildren(...NL.map(n=>{const s=document.createElement('section'),e=(t,v,c)=>Object.assign(document.createElement(t),{textContent:v,className:c||''});s.append(e('h3',n.date));for(const[k,l]of Object.entries(n.list)){const u=e('ul','','pl');u.append(...l.map(x=>e('li',x)));s.append(e('b',k,'tagk'),u)}return s}));
  if(!$('pn').open)$('pn').showModal();$('pn').scrollTop=0;if(NL[0])try{localStorage.setItem('notes-seen',NL[0].id)}catch(e){}}
 $('pgo').onclick=notes;$('pno').onclick=()=>$('pn').close();$('pgo').hidden=!NL.length;
 // ---------- version check: an old page has to reload, but never in the middle of a question ----------
-const VERSION='572325cdc3';
+const VERSION='f600f1baf6';
 const free=()=>{try{return!ui.busy()}catch(e){return true}},quietNow=()=>free()&&!document.querySelector('dialog[open]');
-let stale='';
+
 async function check(){if(stale||!VERSION||!/^http/.test(location.protocol))return;try{const r=await fetch('assets/version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;
  // already reloaded for this one and still old: a cache is lagging, so do not trap anyone
  if(typeof v==='string'&&v&&v!==VERSION&&sessionStorage.getItem('reloaded')!==v)stale=v}catch(e){}}
 $('upd').addEventListener('cancel',e=>e.preventDefault());$('upd').onclick=null;
 $('upb').onclick=()=>{ui.beforeLogout();try{sessionStorage.setItem('reloaded',stale)}catch(e){}location.reload()};
-check();setInterval(check,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
-let told=/admin(\.html)?$/.test(location.pathname);
+useInfo(info);loadInfo();check();setInterval(()=>{if(!document.hidden)loadInfo();check()},60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden){check();loadInfo()}});
+let told=/(admin|control)(\.html)?$/.test(location.pathname);
 setInterval(()=>{if(document.hidden||!ready)return;if(stale){if(free()&&!$('upd').open)$('upd').showModal();return}
  if(gate())return;
+ if(quietNow()&&!/control(\.html)?$/.test(location.pathname)&&tellNote())return;
  if(!told&&quietNow()){told=true;let seen='';try{seen=localStorage.getItem('notes-seen')}catch(e){}if(NL[0]&&seen!==NL[0].id)notes()}},700);
 let sure=false;const unsure=()=>{sure=false;$('del').textContent='Delete my account'};
 $('del').onclick=async()=>{if(!sure){sure=true;$('del').textContent='Really? This erases your scores for good. Click again.';setTimeout(unsure,6000);return}

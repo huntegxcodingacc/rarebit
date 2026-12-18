@@ -11,7 +11,7 @@
 .tag{font-size:28px;margin:30px 0 26px;text-shadow:2px 0 0 var(--ink),-2px 0 0 var(--ink),0 2px 0 var(--ink),0 -2px 0 var(--ink)}
 .big{font-size:40px;min-height:92px;padding:14px 56px 20px;box-shadow:0 -6px 0 var(--ink),0 6px 0 var(--ink),6px 0 0 var(--ink),-6px 0 0 var(--ink),inset 0 -9px 0 var(--b),inset 0 6px 0 #ffd98a}
 .big:active{box-shadow:0 -6px 0 var(--ink),0 6px 0 var(--ink),6px 0 0 var(--ink),-6px 0 0 var(--ink),inset 0 9px 0 var(--b)}
-.two{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:26px 34px}.pnl{--a:#8a2f52;--b:#5d1c39;box-shadow:0 -6px 0 var(--ink),0 6px 0 var(--ink),6px 0 0 var(--ink),-6px 0 0 var(--ink),inset 0 -9px 0 var(--b),inset 0 6px 0 #c65a80}.pnl.sm{--a:#1c5f63;--b:#123f44;font-size:20px;min-height:60px;padding:8px 24px 14px;box-shadow:0 -6px 0 var(--ink),0 6px 0 var(--ink),6px 0 0 var(--ink),-6px 0 0 var(--ink),inset 0 -7px 0 var(--b)}[data-rank=staff] .two{flex-direction:column}
+.two{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:26px 34px}.pnl{--a:#8a2f52;--b:#5d1c39;box-shadow:0 -6px 0 var(--ink),0 6px 0 var(--ink),6px 0 0 var(--ink),-6px 0 0 var(--ink),inset 0 -9px 0 var(--b),inset 0 6px 0 #c65a80}.pnl.sm{--a:#1c5f63;--b:#123f44;font-size:20px;min-height:60px;padding:8px 24px 14px;box-shadow:0 -6px 0 var(--ink),0 6px 0 var(--ink),6px 0 0 var(--ink),-6px 0 0 var(--ink),inset 0 -7px 0 var(--b)}[data-rank=staff] .two{flex-direction:column}.pnl.ctl{--a:#4b3a8f;--b:#2f2363;box-shadow:0 -6px 0 var(--ink),0 6px 0 var(--ink),6px 0 0 var(--ink),-6px 0 0 var(--ink),inset 0 -9px 0 var(--b),inset 0 6px 0 #7d68cf}
 .big.long{font-size:28px;padding-inline:40px}
 .site button.small{border:0;font:inherit;text-decoration:underline;cursor:pointer}.small{display:table;margin:24px auto 0;padding:8px 14px;color:#fff;background:rgb(18 16 31/.8);text-underline-offset:4px}
 @media(max-width:860px){.tag{font-size:24px;margin:22px 0 22px}.big{font-size:32px;padding-inline:36px}.big.long{font-size:20px;padding-inline:22px;line-height:1.25}}</style></head><body class="site">
@@ -24,7 +24,7 @@
 <main class="page front">
  <h1 aria-label="Rarebit"><span aria-hidden="true" style="--i:0" class="g">R</span><span aria-hidden="true" style="--i:1" class="g">A</span><span aria-hidden="true" style="--i:2" class="g">R</span><span aria-hidden="true" style="--i:3" class="g">E</span><span aria-hidden="true" style="--i:4">B</span><span aria-hidden="true" style="--i:5">I</span><span aria-hidden="true" style="--i:6">T</span></h1>
  <p class="tag">Trivia where the obvious answer is the worst one.</p>
- <div class="two"><button class="btn gold big" id="go" hidden></button><a class="btn big pnl" id="pnl" href="admin.html" hidden></a></div>
+ <div class="two"><button class="btn gold big" id="go" hidden></button><a class="btn big pnl" id="pnl" href="admin.html" hidden></a><a class="btn big pnl ctl" id="ctl" href="control.html" hidden>CONTROL</a></div>
  <button class="small" id="pnb" type="button">Patch notes</button>
  <a class="small" id="guest" href="games.html" hidden>Play the dailies without an account</a>
 </main>
@@ -64,7 +64,7 @@ function frame(t){
  if(!SEA.still&&Math.random()<dt*4)smoke.push({x:x+48,y:deck-44,l:2});smoke=smoke.filter(s=>(s.l-=dt)>0);
  for(const s of smoke){s.x-=8*dt;s.y-=12*dt;const z=3+(2-s.l)*5|0;R('#f3e6ee',s.x-z/2,s.y-z/2+1,z,Math.max(1,z-2));R('#f3e6ee',s.x-z/2+1,s.y-z/2,Math.max(1,z-2),z)}
 }
-UI.onUser(u=>{const b=$('go');b.hidden=false;b.textContent=!u?'LOG IN / CREATE ACCOUNT':UI.rank==='owner'?'PLAY':"LET'S GO";b.classList.toggle('long',!u);$('guest').hidden=!!u;$('pnl').hidden=!UI.rank;$('pnl').textContent=UI.rank==='owner'?'PANEL':'STAFF PANEL';$('pnl').classList.toggle('sm',UI.rank!=='owner')});
+UI.onUser(u=>{const b=$('go');b.hidden=false;b.textContent=!u?'LOG IN / CREATE ACCOUNT':UI.rank==='owner'?'PLAY':"LET'S GO";b.classList.toggle('long',!u);$('guest').hidden=!!u;$('pnl').hidden=!UI.rank;$('ctl').hidden=!(u&&u.boss);$('pnl').textContent=UI.rank==='owner'?'PANEL':'STAFF PANEL';$('pnl').classList.toggle('sm',UI.rank!=='owner')});
 $('pnb').onclick=()=>UI.notes();
 $('go').onclick=()=>UI.user?location.href='games.html':UI.openLogin();
 go();

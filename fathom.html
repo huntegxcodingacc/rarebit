@@ -38,7 +38,7 @@ body{background:#0d1a38}@media(max-width:860px){#dive{margin-top:232px}}
 <dialog id="dhelp"><div class="dh"><h2>How to play</h2><button type="button" class="btn ic x" aria-label="Close"></button></div>
  <p>You get a prompt. Type one thing that fits. Common answers barely move you. Rare ones drop you deep.</p>
  <ul class="list cars" id="tiers"></ul>
- <p>You have 25 seconds. A wrong answer costs nothing, so keep trying. If time runs out in Endless you float up 300 m.</p>
+ <p>You have <span id="lim">25</span> seconds. A wrong answer costs nothing, so keep trying. If time runs out in Endless you float up 300 m.</p>
  <p>Daily is seven prompts, the same for everyone, one try a day in each game. Endless never stops and needs an account.</p>
  <p id="cred"></p></dialog>
 <script src="assets/config.js"></script>
@@ -48,7 +48,7 @@ body{background:#0d1a38}@media(max-width:860px){#dive{margin-top:232px}}
 <script src="assets/sea.js"></script>
 <script>
 {
-const $=id=>document.getElementById(id),DATA=window.FATHOM_DATA=window.FATHOM_DATA||{},{scene,still,K}=SEA,{beep}=UI,KEY='fathom',N=7,SECS=25;
+const $=id=>document.getElementById(id),DATA=window.FATHOM_DATA=window.FATHOM_DATA||{},{scene,still,K}=SEA,{beep}=UI,KEY='fathom',N=7;let SECS=25;
 const T=[{n:'Puddle',v:50,c:'#9a9daa'},{n:'Shallows',v:150,c:'#6fd0e8'},{n:'Open water',v:300,c:'#4f8fe0'},{n:'Twilight',v:500,c:'#8a63d8'},{n:'Trench',v:750,c:'#e0628a'},{n:'Abyss',v:1000,c:'#ffc24d'}];
 const RARE=['Everyone says that.','Pretty common.','Decent answer.','Not many get that one.','Rare. Respect.','Almost nobody says that.'];
 const pid=id=>PACKS.find(p=>p.id===id);
@@ -75,6 +75,10 @@ const comp=s=>{let w=words(s);if(w.length>1&&/^(the|a|an)$/.test(w[0]))w=w.slice
 // "Halo: Reach" also answers to "Halo", "FIFA 15" to "FIFA"
 const bases=n=>{const o=[],c=n.split(/:| - /)[0];if(c!==n){o.push(c);const e=n.slice(c.length).replace(/^[:\s-]+/,'');if(e)o.push(e)}const d=c.replace(/\s+(\d+|[IVX]+|\d{4}|'?\d\d)$/,'');if(d!==c)o.push(d);return o.filter(x=>comp(x).length>3)};
 const names=(p,x)=>(typeof x==='number'?DATA[p].e[x]:x).split('='),label=(p,x)=>names(p,x)[0];
+// answers added or switched off from the control room
+function tweak(p){if(!DATA[p]||!window.UI||!UI.info)return;let n=0;for(const[g,q,a,also,t,kind]of UI.info.tweaks||[]){if(g!==p)continue;const e=DATA[p].p.find(x=>x[0]===q);if(!e)continue;const same=x=>names(p,x).some(y=>comp(y)===comp(a));
+  if(kind==='off')e[1].forEach((l,i)=>{if(l.some(same)){e[1][i]=l.filter(x=>!same(x));n++}});else if(!e[1].some(l=>l.some(same))){e[1][t].push([a,...also].join('='));n++}}
+ if(n){IDX.k=FT.k=null;delete ALL[p]}}
 const IDX={};
 function index(p,i){ // compact spelling -> [rarity, label]; a spelling shared by several answers counts as the most common one
  if(IDX.k===p+i)return IDX.m;const m=new Map(),put=(k,t,n,soft)=>{if(k&&(!m.has(k)||!soft&&m.get(k)[2]||(m.get(k)[0]>t&&!!soft===!!m.get(k)[2])))m.set(k,[t,n,soft])};
@@ -142,7 +146,7 @@ function loadS(){S={};let o={};try{if(user)o=JSON.parse(localStorage.getItem(KEY
 // drops saved prompts that are no longer in the data
 function tidy(p){const s=S[p.id],q=new Set(DATA[p.id].p.map(x=>x[0]));s.pool=s.pool.filter(x=>q.has(x));if(!q.has(s.cur))s.cur=''}
 // pack files are big, so only the one being played is loaded
-const need=p=>DATA[p.id]?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src=`assets/packs/${p.id}.js`;s.onload=ok;s.onerror=no;document.head.append(s)})
+const need=p=>DATA[p.id]?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src=`assets/packs/${p.id}.js`;s.onload=()=>{tweak(p.id);ok()};s.onerror=no;document.head.append(s)})
 const save=()=>{try{if(user)localStorage.setItem(KEY+'-'+user.id,JSON.stringify(S));localStorage.setItem(KEY+'-daily',JSON.stringify(DD))}catch(e){}if(user)API.push()};
 const day=(o=0)=>{const d=new Date();d.setDate(d.getDate()-o);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const D=()=>DD[pack.id],run=()=>mode==='daily'?D():S[pack.id],met=n=>n.toLocaleString('en-US')+' M',msg=t=>$('msg').textContent=t;
@@ -161,7 +165,7 @@ const pi=q=>DATA[pack.id].p.findIndex(x=>x[0]===q);
 function stats(){
  const r=run(),daily=mode==='daily';$('worth').textContent=met(r.depth);$('hl').textContent=daily?'QUESTIONS':'ANSWERS';$('cars').hidden=daily;$('cars').textContent=r.n;$('stops').hidden=!daily;
  if(daily){$('stops').innerHTML=Array.from({length:N},(_,i)=>r.t[i]>=0?`<i style="background:${T[r.t[i]].c}"></i>`:`<i class="${i<r.i?'no':''}"></i>`).join('');$('stops').setAttribute('aria-label',`${r.i} of ${N} done`)}
- $('hd').textContent=daily?'DAILY':'ENDLESS';if(window.UI&&UI.boss){UI.boss(boss);UI.busy=()=>!!cur()&&!done&&!veil};$('hr').textContent=daily?r.over?'DONE':`${Math.min(N,r.i+(done?0:1))} OF ${N}`:user?'BEST '+met(r.best):'';
+ $('hd').textContent=daily?'DAILY':'ENDLESS';if(window.UI&&UI.boss){UI.boss(boss);UI.busy=()=>!!cur()&&!done&&!veil;UI.game=()=>pack?pack.id:''};$('hr').textContent=daily?r.over?'DONE':`${Math.min(N,r.i+(done?0:1))} OF ${N}`:user?'BEST '+met(r.best):'';
 }
 function logs(){const C=pack?run().log:[];$('log').replaceChildren(...(C.length?C.slice(-80).reverse().map(c=>{const li=document.createElement('li'),e=(t,v)=>Object.assign(document.createElement(t),{textContent:v});li.append(e('b',c.a),e('span',`${T[c.t].n}, ${met(T[c.t].v)}`),e('em',c.q));return li}):[Object.assign(document.createElement('li'),{textContent:pack?'Nothing yet.':'Pick a game first.'})]))}
 const panes=k=>{for(const p of['ask','dym','res','dp','locked'])$(p).hidden=p!==k};
@@ -174,7 +178,7 @@ function show(){done=false;hold=0;panes('ask');veil=mode==='endless'&&document.a
 function dailyPanel(){
  const d=D();done=false;panes('dp');$('clock').hidden=true;$('tick').classList.remove('low');$('ans').textContent=d.over?met(d.depth):"Today's seven";
  $('dt').textContent=d.over?'Daily done':d.i?`Prompt ${d.i+1} of ${N}`:'Ready to dive';
- $('dd').textContent=d.over?`${d.n} of ${N} answered.${user?'':' Log in to post it on the leaderboard.'}`:d.i?'The bell is holding.':'Seven prompts, 25 seconds each, one run a day. The bottom is 7,000 m.';
+ $('dd').textContent=d.over?`${d.n} of ${N} answered.${user?'':' Log in to post it on the leaderboard.'}`:d.i?'The bell is holding.':'Seven prompts, '+SECS+' seconds each, one run a day. The bottom is 7,000 m.';
  $('dgo').hidden=d.over;$('dgo').textContent=d.i?'CONTINUE':'START';$('dcopy').hidden=$('dlb').hidden=$('dn').hidden=!d.over;lastTry=null;shout();
  msg(d.over?d.depth>=5000?'That is deep. Same time tomorrow.':'Back on the boat. Same time tomorrow.':'One answer each. Skip the obvious ones.');stats();
 }
@@ -283,7 +287,7 @@ $('tiers').innerHTML=T.map((t,i)=>`<li><b>${t.n}</b><span>${met(t.v)}</span><em>
 $('cred').textContent='Data: PokeAPI, anime-offline-database (ODbL), MyAnimeList and Steam sets from TidyTuesday, a VGChartz sales set, mledoze/countries (ODbL), Corpora (CC0), plus hand-made lists. Rarity is an estimate. Fan-made, not affiliated with Nintendo, The Pokemon Company or any studio.';
 // ---------- account ----------
 let quiet=false,first=true;
-UI.busy=()=>true;UI.summary=()=>PACKS.map(p=>`${p.name}: ${met(S[p.id].best)}`).join(' / ');UI.beforeLogout=save;
+UI.busy=()=>true;UI.onInfo(i=>{SECS=(i.secs||{}).fathom||25;$('lim').textContent=SECS;for(const p in DATA)tweak(p)});UI.summary=()=>PACKS.map(p=>`${p.name}: ${met(S[p.id].best)}`).join(' / ');UI.beforeLogout=save;
 $('lopen').onclick=UI.openLogin;loadS();
 UI.onUser(u=>{const out=user&&!u;user=u;loadS();judged='';sync();quiet=out;route(true).then(()=>quiet=false);
  if(first){first=false;let p=performance.now();const loop=n=>{requestAnimationFrame(loop);if(n-p<30||!pack)return;const dt=Math.min(.1,(n-p)/1000);p=n;draw(n,dt)};requestAnimationFrame(loop)}});

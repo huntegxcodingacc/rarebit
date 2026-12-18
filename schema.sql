@@ -193,6 +193,33 @@ create table if not exists public.verified (
 
 create table if not exists public.settings (key text primary key, value jsonb not null);
 
+-- the one person above the owners. There can only ever be one row
+create table if not exists public.boss (
+  only_one boolean primary key default true check (only_one),
+  user_id uuid not null references public.profiles on delete cascade
+);
+-- answers added or switched off from the control room, without touching the files
+create table if not exists public.tweaks (
+  id bigint generated always as identity primary key,
+  game text not null check (game in ('longhaul', 'general', 'pokemon', 'anime', 'games')),
+  prompt text not null,
+  answer text not null,
+  also text[] not null default '{}',
+  tier int not null default 0 check (tier between 0 and 5),
+  kind text not null check (kind in ('add', 'off')),
+  at timestamptz not null default now(),
+  unique (game, prompt, answer)
+);
+-- one way notes to a player, shown as a popup
+create table if not exists public.messages (
+  id bigint generated always as identity primary key,
+  user_id uuid not null references public.profiles on delete cascade,
+  body text not null,
+  at timestamptz not null default now(),
+  seen_at timestamptz
+);
+create index if not exists messages_user on public.messages (user_id, at);
+
 -- Nobody can touch the tables directly. The site only uses the functions below.
 alter table public.profiles enable row level security;
 alter table public.bests enable row level security;
@@ -212,6 +239,13 @@ alter table public.ban_marks enable row level security;
 alter table public.agreements enable row level security;
 alter table public.verified enable row level security;
 alter table public.settings enable row level security;
+alter table public.boss enable row level security;
+alter table public.tweaks enable row level security;
+alter table public.messages enable row level security;
+revoke all on public.boss, public.tweaks, public.messages from anon, authenticated;
+-- the first owner becomes the boss, but only while there is exactly one owner and no boss yet
+insert into public.boss (user_id) select user_id from public.staff
+  where role = 'owner' and (select count(*) from public.staff where role = 'owner') = 1 on conflict do nothing;
 revoke all on public.live_bans, public.appeals, public.ban_marks, public.agreements, public.verified, public.settings from anon, authenticated;
 revoke all on public.profiles, public.bests, public.dailies, public.saves, public.staff, public.bans, public.voids, public.mod_log, public.lives, public.flags from anon, authenticated;
 revoke all on public.events, public.suggestions, public.ban_requests from anon, authenticated;
@@ -225,6 +259,7 @@ $$;
 create or replace function public.new_user() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
+  if public.setting('signups') = 'false'::jsonb then raise exception 'sign ups are closed'; end if;
   -- someone who never confirmed their email does not get to sit on a username for more than a day
   update public.profiles p set name = 'unverified-' || left(p.id::text, 8)
   where lower(p.name) = lower(btrim(new.raw_user_meta_data->>'name'))
@@ -260,6 +295,9 @@ language sql security definer set search_path = '' as $$
   on conflict (user_id, game, why) do update set detail = excluded.detail, times = f.times + 1, at = now();
 $$;
 
+create or replace function public.setting(p_key text) returns jsonb
+language sql stable security definer set search_path = '' as $$ select value from public.settings where key = p_key; $$;
+
 -- banned from the whole site right now?
 create or replace function public.off_site(p_id uuid) returns boolean
 language sql stable security definer set search_path = '' as $$
@@ -276,7 +314,13 @@ language plpgsql stable security definer set search_path = '' as $$
 begin
   if not exists (select 1 from public.agreements where user_id = auth.uid()) then raise exception 'Agree to the rules first. Refresh the page.'; end if;
   if public.needs_verify(auth.uid()) then raise exception 'Verify your email first.'; end if;
+  if public.shut() then raise exception 'The site is closed right now.'; end if;
 end $$;
+-- closed for everybody but the people who run it
+create or replace function public.shut() returns boolean
+language sql stable security definer set search_path = '' as $$
+  select coalesce((public.setting('closed') ->> 'on')::boolean, false) and not exists (select 1 from public.staff where user_id = auth.uid());
+$$;
 
 -- impossible scores are dropped and flagged without telling the sender
 create or replace function public.post_score(p_game text, p_best int, p_answers int, p_day date, p_score int, p_count int) returns void
@@ -290,6 +334,7 @@ begin
   if uid is null then raise exception 'not logged in'; end if;
   if exists (select 1 from public.live_bans where user_id = uid) then raise exception 'You are banned from the leaderboard.'; end if;
   perform public.must_be_ok();
+  if coalesce(public.setting('off'), '[]'::jsonb) ? p_game then raise exception 'This game is off right now.'; end if;
   top := case when p_game in ('general', 'pokemon', 'anime', 'games') then 1000 when p_game = 'longhaul' then 400 end;
   if top is null then raise exception 'unknown game'; end if;
 
@@ -377,8 +422,15 @@ end $$;
 -- Every function below checks the caller's role here in the database. Hiding a button on the site is not protection.
 create or replace function public.staff_rank(p_id uuid) returns int
 language sql stable security definer set search_path = '' as $$
-  select coalesce((select case role when 'owner' then 2 else 1 end from public.staff where user_id = p_id and not public.off_site(p_id)), 0);
+  select coalesce((select case when exists (select 1 from public.boss b where b.user_id = p_id) then 3 when role = 'owner' then 2 else 1 end
+    from public.staff where user_id = p_id and not public.off_site(p_id)), 0);
 $$;
+-- owner and staff powers the boss can switch off one by one
+create or replace function public.power(p_key text) returns void
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if public.staff_rank(auth.uid()) < 3 and coalesce(public.setting('powers') -> p_key, 'true'::jsonb) = 'false'::jsonb then raise exception 'That is switched off for you.'; end if;
+end $$;
 
 -- caller has to outrank the player: admins moderate players, owners moderate players and admins
 create or replace function public.must_outrank(p_id uuid) returns void
@@ -395,7 +447,11 @@ language sql stable security definer set search_path = '' as $$
     'ban', case when b.user_id is not null then jsonb_build_object('kind', b.kind, 'until', b.until, 'reason', b.reason, 'at', b.created_at,
       'appeal', (select jsonb_build_object('body', a.body, 'reply', a.reply, 'status', a.status) from public.appeals a where a.user_id = p.id and a.ban_at = b.created_at)) end,
     'agreed', coalesce((select jsonb_agg(g.version) from public.agreements g where g.user_id = p.id), '[]'::jsonb),
-    'verified', exists (select 1 from public.verified v where v.user_id = p.id), 'verify', public.needs_verify(p.id))
+    'verified', exists (select 1 from public.verified v where v.user_id = p.id), 'verify', public.needs_verify(p.id),
+    'boss', exists (select 1 from public.boss h where h.user_id = p.id),
+    'out', coalesce(coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb ->> 'session_id', '') <> ''
+      and not exists (select 1 from auth.sessions x where x.user_id = p.id and x.id::text = coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb ->> 'session_id'),
+    'message', (select jsonb_build_object('id', m.id, 'body', m.body, 'at', m.at) from public.messages m where m.user_id = p.id and m.seen_at is null order by m.at limit 1))
   from public.profiles p left join public.staff s on s.user_id = p.id left join public.live_bans b on b.user_id = p.id
   where p.id = auth.uid();
 $$;
@@ -429,8 +485,9 @@ begin
     'verified', (select jsonb_build_object('at', v.at, 'by', (select name from public.profiles where id = v.done_by)) from public.verified v where v.user_id = p.id),
     'agreed', (select max(g.at) from public.agreements g where g.user_id = p.id), 'can', public.staff_rank(auth.uid()) > public.staff_rank(p.id),
     'asked', (select q.reason from public.ban_requests q where q.target = p.id and q.status = 'open'),
-    'own', public.staff_rank(auth.uid()) = 2 and (p.id = auth.uid() or public.staff_rank(p.id) < 2),
-    'email', case when public.staff_rank(auth.uid()) = 2 then (select u.email from auth.users u where u.id = p.id) end,
+    'boss', public.staff_rank(p.id) = 3,
+    'own', public.staff_rank(auth.uid()) >= 2 and (p.id = auth.uid() or public.staff_rank(p.id) < public.staff_rank(auth.uid())),
+    'email', case when public.staff_rank(auth.uid()) >= 2 then (select u.email from auth.users u where u.id = p.id) end,
     'flags', (select coalesce(jsonb_agg(jsonb_build_object('game', f.game, 'why', f.why, 'detail', f.detail, 'times', f.times, 'at', f.at) order by f.at desc), '[]'::jsonb) from public.flags f where f.user_id = p.id),
     'saved', (select updated_at from public.saves where user_id = p.id),
     'bests', (select coalesce(jsonb_agg(jsonb_build_object('game', x.game, 'best', x.best, 'answers', x.answers, 'at', x.updated_at) order by x.game), '[]'::jsonb) from public.bests x where x.user_id = p.id),
@@ -449,6 +506,7 @@ end $$;
 create or replace function public.put_live(p_data jsonb) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
+  if public.shut() then raise exception 'The site is closed right now.'; end if;
   if auth.uid() is null then raise exception 'not logged in'; end if;
   if public.off_site(auth.uid()) then raise exception 'You are banned.'; end if;
   if jsonb_typeof(p_data) <> 'object' or octet_length(p_data::text) > 4000 then raise exception 'too big'; end if;
@@ -504,6 +562,7 @@ create or replace function public.owner_ban(p_id uuid, p_kind text, p_minutes in
 language plpgsql security definer set search_path = '' as $$
 declare why text := left(btrim(coalesce(p_reason, '')), 200); ends timestamptz;
 begin
+  perform public.power('owner_ban');
   if public.staff_rank(auth.uid()) < 2 then raise exception 'Owners only.'; end if;
   perform public.must_outrank(p_id);
   if p_kind is null or p_kind not in ('soft', 'temp', 'perm') then raise exception 'Pick a kind of ban.'; end if;
@@ -523,6 +582,7 @@ end $$;
 create or replace function public.owner_unban(p_id uuid) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
+  perform public.power('owner_ban');
   if public.staff_rank(auth.uid()) < 2 then raise exception 'Owners only.'; end if;
   perform public.must_outrank(p_id);
   delete from public.bans where user_id = p_id;
@@ -537,6 +597,7 @@ create or replace function public.send_appeal(p_body text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare b public.bans%rowtype; t text := btrim(coalesce(p_body, ''));
 begin
+  if public.setting('appeals') = 'false'::jsonb then raise exception 'Appeals are closed right now.'; end if;
   if auth.uid() is null then raise exception 'Log in first.'; end if;
   select * into b from public.bans where user_id = auth.uid() and (until is null or until > now());
   if b.user_id is null then raise exception 'You are not banned.'; end if;
@@ -589,7 +650,7 @@ begin
   insert into public.verified (user_id) values (auth.uid()) on conflict do nothing;
   insert into public.events (user_id, kind) values (auth.uid(), 'verified');
   -- an owner getting a code proves the emails work, so from then on everybody needs one. Owners can switch it off in the panel
-  if public.staff_rank(auth.uid()) = 2 then insert into public.settings (key, value) values ('require_verify', 'true') on conflict do nothing; end if;
+  if public.staff_rank(auth.uid()) >= 2 then insert into public.settings (key, value) values ('require_verify', 'true') on conflict do nothing; end if;
   return true;
 end $$;
 
@@ -633,7 +694,8 @@ create or replace function public.admin_rename(p_id uuid, p_name text) returns v
 language plpgsql security definer set search_path = '' as $$
 declare old text; fresh text := btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g'));
 begin
-  if not (p_id = auth.uid() and public.staff_rank(p_id) = 2) then perform public.must_outrank(p_id); end if;
+  if public.staff_rank(auth.uid()) = 1 then perform public.power('staff_rename'); end if;
+  if not (p_id = auth.uid() and public.staff_rank(p_id) >= 2) then perform public.must_outrank(p_id); end if;
   if char_length(fresh) not between 1 and 24 then raise exception 'Names are 1 to 24 characters.'; end if;
   if exists (select 1 from public.profiles where lower(name) = lower(fresh) and id <> p_id) then raise exception 'That username is taken.'; end if;
   select name into old from public.profiles where id = p_id;
@@ -645,8 +707,9 @@ end $$;
 create or replace function public.admin_clear(p_id uuid, p_game text) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
+  perform public.power('owner_erase');
   if public.staff_rank(auth.uid()) < 2 then raise exception 'Owners only.'; end if;
-  perform public.must_outrank(p_id);
+  if not (p_id = auth.uid() and public.staff_rank(p_id) = 3) then perform public.must_outrank(p_id); end if;
   if p_game not in ('longhaul', 'general', 'pokemon', 'anime', 'games') then raise exception 'unknown game'; end if;
   insert into public.voids (user_id, game, day, score) select user_id, game, null, best from public.bests where user_id = p_id and game = p_game;
   insert into public.voids (user_id, game, day, score) select user_id, game, day, score from public.dailies where user_id = p_id and game = p_game and day >= current_date - 2;
@@ -659,12 +722,14 @@ begin
   insert into public.mod_log (actor, target, action, detail) values (auth.uid(), p_id, 'cleared scores', p_game);
 end $$;
 
--- owners only. Owners cannot demote each other here; that takes the SQL Editor
+-- owners pick staff. Only the boss picks owners, or removes them
 create or replace function public.admin_role(p_id uuid, p_role text) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
+  perform public.power('owner_roles');
   if auth.uid() is null or public.staff_rank(auth.uid()) < 2 then raise exception 'Owners only.'; end if;
   perform public.must_outrank(p_id);
+  if (p_role = 'owner' or public.staff_rank(p_id) = 2) and public.staff_rank(auth.uid()) < 3 then raise exception 'Only the head owner can do that.'; end if;
   if p_role is null then
     delete from public.staff where user_id = p_id;
   elsif p_role in ('owner', 'admin') then
@@ -705,10 +770,11 @@ create or replace function public.admin_type(p_id uuid, p_text text) returns voi
 language plpgsql security definer set search_path = '' as $$
 declare t text := left(btrim(regexp_replace(coalesce(p_text, ''), '\s+', ' ', 'g')), 120);
 begin
-  if not (p_id = auth.uid() and public.staff_rank(p_id) = 2) then perform public.must_outrank(p_id); end if;
+  perform public.power(case when public.staff_rank(auth.uid()) = 1 then 'staff_type' else 'owner_type' end);
+  if not (p_id = auth.uid() and public.staff_rank(p_id) >= 2) then perform public.must_outrank(p_id); end if;
   if t = '' then raise exception 'Type something first.'; end if;
   if not exists (select 1 from public.lives where user_id = p_id and at > now() - interval '45 seconds') then raise exception 'They are not playing right now.'; end if;
-  perform realtime.send(jsonb_build_object('text', t, 'by', (select name from public.profiles where id = auth.uid()), 'role', case when public.staff_rank(auth.uid()) = 2 then 'owner' else 'staff' end), 'type', 'play:' || p_id, true);
+  perform realtime.send(jsonb_build_object('text', t, 'by', (select name from public.profiles where id = auth.uid()), 'role', case when public.staff_rank(auth.uid()) >= 2 then 'owner' else 'staff' end), 'type', 'play:' || p_id, true);
   insert into public.mod_log (actor, target, action, detail) values (auth.uid(), p_id, 'typed for', t);
 end $$;
 
@@ -716,9 +782,10 @@ end $$;
 create or replace function public.owner_over(p_id uuid) returns void
 language plpgsql stable security definer set search_path = '' as $$
 begin
+  perform public.power('owner_edit');
   if auth.uid() is null or public.staff_rank(auth.uid()) < 2 then raise exception 'Owners only.'; end if;
   if not exists (select 1 from public.profiles where id = p_id) then raise exception 'That player does not exist.'; end if;
-  if p_id <> auth.uid() and public.staff_rank(p_id) = 2 then raise exception 'You cannot edit another owner.'; end if;
+  if p_id <> auth.uid() and public.staff_rank(p_id) >= public.staff_rank(auth.uid()) then raise exception 'You cannot edit another owner.'; end if;
 end $$;
 
 create or replace function public.owner_joined(p_id uuid, p_at timestamptz) returns void
@@ -873,6 +940,7 @@ create or replace function public.owner_logs(p_show text, p_search text, p_befor
 language plpgsql stable security definer set search_path = '' as $$
 declare who text := lower(btrim(coalesce(p_search, '')));
 begin
+  perform public.power('owner_logs');
   if auth.uid() is null or public.staff_rank(auth.uid()) < 2 then raise exception 'Owners only.'; end if;
   return (select coalesce(jsonb_agg(to_jsonb(t) order by t.at desc), '[]'::jsonb) from (
     select * from (
@@ -898,6 +966,7 @@ begin
   if auth.uid() is null then raise exception 'Log in first.'; end if;
   if exists (select 1 from public.live_bans where user_id = auth.uid()) then raise exception 'Banned accounts cannot send suggestions.'; end if;
   perform public.must_be_ok();
+  if public.setting('ideas') = 'false'::jsonb then raise exception 'Suggestions are closed right now.'; end if;
   if char_length(a) not between 3 and 60 then raise exception 'The topic has to be 3 to 60 characters.'; end if;
   if char_length(b) not between 10 and 1000 then raise exception 'The idea has to be 10 to 1,000 characters.'; end if;
   perform pg_advisory_xact_lock(hashtext('suggest' || auth.uid()));
@@ -989,8 +1058,144 @@ create or replace function public.panel_counts() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
   if auth.uid() is null or public.staff_rank(auth.uid()) < 1 then raise exception 'Staff only.'; end if;
-  return jsonb_build_object('ideas', (select count(*) from public.suggestions where status = case when public.staff_rank(auth.uid()) = 2 then 'requested' else 'new' end),
+  return jsonb_build_object('ideas', (select count(*) from public.suggestions where status = case when public.staff_rank(auth.uid()) >= 2 then 'requested' else 'new' end),
     'bans', (select count(*) from public.ban_requests where status = 'open'), 'appeals', (select count(*) from public.appeals where status = 'open'));
+end $$;
+
+-- ---------- the control room. One account only ----------
+-- what every page needs to know. Nothing private in here
+create or replace function public.site_info() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_object_agg(key, value) filter (where key in ('closed', 'banner', 'popup', 'signups', 'ideas', 'appeals', 'off', 'secs', 'legal', 'reload')), '{}'::jsonb)
+    || jsonb_build_object('tweaks', (select coalesce(jsonb_agg(jsonb_build_array(t.game, t.prompt, t.answer, t.also, t.tier, t.kind) order by t.id), '[]'::jsonb) from public.tweaks t))
+  from public.settings;
+$$;
+
+create or replace function public.boss_only() returns void
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if auth.uid() is null or public.staff_rank(auth.uid()) < 3 then raise exception 'This is not for you.'; end if;
+end $$;
+
+create or replace function public.boss_room() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.boss_only();
+  return jsonb_build_object(
+    'settings', (select coalesce(jsonb_object_agg(key, value), '{}'::jsonb) from public.settings),
+    'tweaks', (select coalesce(jsonb_agg(to_jsonb(t) order by t.id desc), '[]'::jsonb) from public.tweaks t),
+    'crew', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'role', s.role, 'boss', public.staff_rank(p.id) = 3) order by s.role desc, p.name), '[]'::jsonb) from public.staff s join public.profiles p on p.id = s.user_id),
+    'counts', jsonb_build_object('Accounts', (select count(*) from public.profiles), 'New today', (select count(*) from public.profiles where created_at > now() - interval '1 day'),
+      'Playing now', (select count(*) from public.lives where at > now() - interval '45 seconds'), 'Verified', (select count(*) from public.verified), 'Banned', (select count(*) from public.live_bans),
+      'Answers today', (select count(*) from public.events where kind = 'answer' and at > now() - interval '1 day')));
+end $$;
+
+create or replace function public.boss_set(p_key text, p_value jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+declare ok boolean := false; k text; v jsonb;
+begin
+  perform public.boss_only();
+  if octet_length(p_value::text) > 3000 then raise exception 'That is too long.'; end if;
+  if p_key in ('signups', 'ideas', 'appeals') then ok := jsonb_typeof(p_value) = 'boolean';
+  elsif p_key in ('closed', 'banner') then ok := jsonb_typeof(p_value -> 'on') = 'boolean' and char_length(coalesce(p_value ->> 'text', '')) <= 300;
+  elsif p_key = 'popup' then ok := jsonb_typeof(p_value -> 'id') = 'number' and char_length(coalesce(p_value ->> 'text', '')) <= 600 and char_length(coalesce(p_value ->> 'title', '')) <= 60;
+  elsif p_key = 'off' then ok := jsonb_typeof(p_value) = 'array' and not exists (select 1 from jsonb_array_elements_text(p_value) x where x not in ('longhaul', 'general', 'pokemon', 'anime', 'games'));
+  elsif p_key = 'secs' then ok := jsonb_typeof(p_value) = 'object';
+    if ok then for k, v in select * from jsonb_each(p_value) loop
+      if k not in ('longhaul', 'fathom') or jsonb_typeof(v) <> 'number' or v::text !~ '^[0-9]{1,3}$' or v::text::int not between 5 and 600 then raise exception 'Rounds can be 5 to 600 seconds.'; end if; end loop; end if;
+  elsif p_key = 'powers' then ok := jsonb_typeof(p_value) = 'object' and not exists (select 1 from jsonb_each(p_value) x where jsonb_typeof(x.value) <> 'boolean'
+      or x.key not in ('staff_type', 'staff_rename', 'owner_type', 'owner_ban', 'owner_edit', 'owner_erase', 'owner_logs', 'owner_roles'));
+  elsif p_key = 'legal' then ok := (p_value #>> '{}') ~ '^[0-9-]{4,20}$';
+  elsif p_key = 'reload' then ok := jsonb_typeof(p_value) = 'number';
+  end if;
+  if not coalesce(ok, false) then raise exception 'That setting does not look right.'; end if;
+  insert into public.settings (key, value) values (p_key, p_value) on conflict (key) do update set value = excluded.value;
+  insert into public.mod_log (actor, action, detail) values (auth.uid(), 'changed the site', p_key || ': ' || left(p_value::text, 180));
+end $$;
+
+create or replace function public.boss_tweak(p_game text, p_prompt text, p_answer text, p_also text[], p_tier int, p_kind text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare x text; names text[] := array(select btrim(y) from unnest(coalesce(p_also, '{}')) y where btrim(y) <> '');
+begin
+  perform public.boss_only();
+  if btrim(coalesce(p_prompt, '')) = '' or btrim(coalesce(p_answer, '')) = '' then raise exception 'Fill in the prompt and the answer.'; end if;
+  if char_length(p_prompt) > 200 or cardinality(names) > 12 then raise exception 'That is too long.'; end if;
+  foreach x in array names || p_answer loop
+    if char_length(x) > 120 or x ~ '[<>`=\\]' then raise exception 'Answers are 120 characters at most, with no < > = or backslash.'; end if; end loop;
+  insert into public.tweaks (game, prompt, answer, also, tier, kind) values (p_game, p_prompt, btrim(p_answer), names, coalesce(p_tier, 0), p_kind)
+  on conflict (game, prompt, answer) do update set also = excluded.also, tier = excluded.tier, kind = excluded.kind, at = now();
+  insert into public.mod_log (actor, action, detail) values (auth.uid(), case when p_kind = 'add' then 'added an answer' else 'switched off an answer' end, left(p_game || ', ' || p_prompt || ': ' || p_answer, 200));
+end $$;
+create or replace function public.boss_untweak(p_id bigint) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.boss_only();
+  delete from public.tweaks where id = p_id;
+end $$;
+
+create or replace function public.boss_message(p_id uuid, p_text text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare t text := btrim(coalesce(p_text, ''));
+begin
+  perform public.boss_only();
+  if char_length(t) not between 1 and 600 then raise exception 'Write 1 to 600 characters.'; end if;
+  insert into public.messages (user_id, body) values (p_id, t);
+  insert into public.mod_log (actor, target, action, detail) values (auth.uid(), p_id, 'sent a message', left(t, 200));
+  perform realtime.send('{}'::jsonb, 'status', 'play:' || p_id, true);
+end $$;
+create or replace function public.read_message(p_id bigint) returns void
+language sql security definer set search_path = '' as $$ update public.messages set seen_at = now() where id = p_id and user_id = auth.uid(); $$;
+
+-- logs people out. null means everybody but the boss
+create or replace function public.boss_kick(p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.boss_only();
+  if p_id is null then delete from auth.sessions where user_id <> auth.uid(); else delete from auth.sessions where user_id = p_id; end if;
+  insert into public.mod_log (actor, target, action) values (auth.uid(), p_id, case when p_id is null then 'logged everybody out' else 'logged them out' end);
+  if p_id is not null then perform realtime.send('{}'::jsonb, 'status', 'play:' || p_id, true); end if;
+end $$;
+
+create or replace function public.boss_delete_user(p_id uuid) returns void
+language plpgsql security definer set search_path = '' as $$
+declare who text;
+begin
+  perform public.must_outrank(p_id);
+  perform public.boss_only();
+  select name into who from public.profiles where id = p_id;
+  insert into public.mod_log (actor, action, detail) values (auth.uid(), 'deleted an account', who);
+  delete from auth.users where id = p_id;
+end $$;
+
+-- p_what: a game (all of its scores) or logs
+create or replace function public.boss_wipe(p_what text) returns int
+language plpgsql security definer set search_path = '' as $$
+declare u uuid; n int := 0;
+begin
+  perform public.boss_only();
+  if p_what = 'logs' then
+    delete from public.events where true;
+    get diagnostics n = row_count;
+  elsif p_what in ('longhaul', 'general', 'pokemon', 'anime', 'games') then
+    for u in select user_id from public.bests where game = p_what union select user_id from public.dailies where game = p_what loop
+      perform public.admin_clear(u, p_what); n := n + 1;
+    end loop;
+  else raise exception 'Wipe what?'; end if;
+  insert into public.mod_log (actor, action, detail) values (auth.uid(), 'wiped', p_what);
+  return n;
+end $$;
+
+-- scores, bans, crew and settings. No emails, no IPs, no passwords
+create or replace function public.boss_backup() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.boss_only();
+  return jsonb_build_object('made', now(),
+    'profiles', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'created_at', created_at)), '[]'::jsonb) from public.profiles),
+    'bests', (select coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) from public.bests t), 'dailies', (select coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) from public.dailies t),
+    'saves', (select coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) from public.saves t), 'bans', (select coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) from public.bans t),
+    'staff', (select coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) from public.staff t), 'settings', (select coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) from public.settings t),
+    'tweaks', (select coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) from public.tweaks t), 'suggestions', (select coalesce(jsonb_agg(to_jsonb(t)), '[]'::jsonb) from public.suggestions t));
 end $$;
 
 revoke execute on function public.new_user(), public.name_free(text), public.my_name(), public.post_score(text, int, int, date, int, int),
@@ -1017,3 +1222,8 @@ revoke execute on function public.email_mark(text), public.off_site(uuid), publi
   public.owner_verify(uuid, boolean), public.owner_verify_rule(boolean) from public, anon, authenticated;
 grant execute on function public.owner_unban(uuid), public.send_appeal(text), public.staff_appeals(text, timestamptz), public.owner_answer_appeal(bigint, boolean, text), public.agree(text), public.verify_me(),
   public.owner_verify(uuid, boolean), public.owner_verify_rule(boolean) to authenticated;
+revoke execute on function public.setting(text), public.shut(), public.power(text), public.boss_only(), public.site_info(), public.boss_room(), public.boss_set(text, jsonb), public.boss_tweak(text, text, text, text[], int, text), public.boss_untweak(bigint), public.boss_message(uuid, text), public.read_message(bigint),
+  public.boss_kick(uuid), public.boss_delete_user(uuid), public.boss_wipe(text), public.boss_backup() from public, anon, authenticated;
+grant execute on function public.boss_room(), public.boss_set(text, jsonb), public.boss_tweak(text, text, text, text[], int, text), public.boss_untweak(bigint), public.boss_message(uuid, text), public.read_message(bigint),
+  public.boss_kick(uuid), public.boss_delete_user(uuid), public.boss_wipe(text), public.boss_backup() to authenticated;
+grant execute on function public.site_info() to anon, authenticated;

@@ -78,8 +78,8 @@ async function pull(id){ // newest save wins; if both sides changed, they are me
 async function flush(){clearTimeout(timer);timer=0;if(!me||!read('save-dirty-'+me.id,false))return;const id=me.id;write('save-dirty-'+id,false);try{write('save-stamp-'+id,await rpc('put_save',{p_data:bundle(id)}))}catch(e){write('save-dirty-'+id,true)}}
 // the version of the rules, terms and privacy policy everybody has to agree to. Change it and everybody gets asked again
 const LEGAL='2026-12-18';
-let onStatus=null;
-const shape=s=>({role:s.role||'',banned:!!s.banned,reason:s.reason||'',ban:s.ban||null,agreed:s.agreed===undefined||s.agreed.includes(LEGAL),verified:s.verified,verify:!!s.verify});
+let want=LEGAL,onStatus=null;try{want=JSON.parse(localStorage.getItem('site-info')).legal||LEGAL}catch(e){}
+const shape=s=>({role:s.role||'',banned:!!s.banned,reason:s.reason||'',ban:s.ban||null,agreed:s.agreed===undefined||s.agreed.includes(want),verified:s.verified,verify:!!s.verify,boss:!!s.boss,out:!!s.out,message:s.message||null});
 async function status(){const s=await rpc('my_status')||{};if(s.verified===false&&await rpc('verify_me').catch(()=>false))Object.assign(s,await rpc('my_status'));return s}
 async function recheck(){if(!me)return;const id=me.id;try{const s=await status();if(me&&me.id===id){Object.assign(me,shape(s));if(s.name)me.name=s.name;if(onStatus)onStatus()}}catch(e){}}
 // one line in the owner's log per visit, with a rough place (region and country)
@@ -93,7 +93,7 @@ const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth
 const api={
  cloud:true,
  async signup(f){f=clean(f);check(f);if(!await rpc('name_free',{p_name:f.name}))throw Error('That username is taken. If it is yours, log in instead.');
-  const{data,error}=await(await client).auth.signUp({email:f.email,password:f.password,options:{data:{name:f.name,agreed:LEGAL},emailRedirectTo:home()}});if(error)throw Error(say(error));
+  const{data,error}=await(await client).auth.signUp({email:f.email,password:f.password,options:{data:{name:f.name,agreed:want},emailRedirectTo:home()}});if(error)throw Error(say(error));
   if(data.session)return enter(data.user);
   if(data.user&&data.user.identities&&!data.user.identities.length)throw Error('That email already has an account. Log in instead.');
   throw unproven(f.email)},
@@ -110,8 +110,11 @@ const api={
  async scores(game){const r=await rpc('leaderboard',{p_games:game==='fathom'?FATHOM:[game],p_day:today()});return r.map(x=>({id:game==='fathom'?x.user_id+':'+x.game:x.user_id,pack:x.game,name:x.name,best:x.best,cars:x.cars,day:x.day||'',dworth:x.dworth,dcars:x.dcars}))},
  async postScore(game,r){await rpc('post_score',{p_game:game==='fathom'?r.pack:game,p_best:r.best,p_answers:r.cars,p_day:r.day||null,p_score:r.dworth,p_count:r.dcars})},
  // what is on screen right now, for staff watching. At most one a second, and a ping so they show as online
+ async site(){const i=await rpc('site_info');try{localStorage.setItem('site-info',JSON.stringify(i))}catch(e){}const w=i.legal||LEGAL;if(w!==want){want=w;recheck()}return i},
+ readMessage:id=>rpc('read_message',{p_id:id}),
+ boss:{room:()=>rpc('boss_room'),set:(k,v)=>rpc('boss_set',{p_key:k,p_value:v}),tweak:(game,prompt,answer,also,tier,kind)=>rpc('boss_tweak',{p_game:game,p_prompt:prompt,p_answer:answer,p_also:also,p_tier:tier,p_kind:kind}),untweak:id=>rpc('boss_untweak',{p_id:id}),message:(id,t)=>rpc('boss_message',{p_id:id,p_text:t}),kick:id=>rpc('boss_kick',{p_id:id}),remove:id=>rpc('boss_delete_user',{p_id:id}),wipe:w=>rpc('boss_wipe',{p_what:w}),backup:()=>rpc('boss_backup')},
  onStatus(f){onStatus=f},recheck,
- async agree(){await rpc('agree',{p_version:LEGAL});if(me)me.agreed=true},
+ async agree(){await rpc('agree',{p_version:want});if(me)me.agreed=true},
  appeal:async t=>{await rpc('send_appeal',{p_body:t});await recheck()},
  // a code sent to the account's own email
  async sendCode(){const{error}=await(await client).auth.signInWithOtp({email:me.email,options:{shouldCreateUser:false,emailRedirectTo:home()}});if(error)throw Error(say(error))},
