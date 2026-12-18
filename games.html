@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Games: Rarebit</title>
+<meta name="description" content="Fathom and Longhaul: classic, Pokemon, anime and video game trivia with a daily and an endless mode.">
+<link rel="icon" href="assets/icon.svg">
+<link rel="stylesheet" href="assets/ui.css">
+<style>.site .tab{min-width:0}
+.vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.home{color:#fdf3d8;text-decoration:none;font:400 26px/48px Silkscreen,monospace;text-shadow:2px 0 0 var(--ink),-2px 0 0 var(--ink),0 2px 0 var(--ink),0 -2px 0 var(--ink),2px 4px 0 var(--ink),-2px 4px 0 var(--ink)}.home b{font-weight:400;color:var(--amber)}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:30px}
+.card{background:var(--paper);color:var(--text);display:grid;grid-template-columns:42% 1fr}.wide{grid-column:1/-1}
+.card canvas{width:100%;height:100%;min-height:214px;object-fit:cover;image-rendering:pixelated;display:block}.wide canvas{object-position:90% 100%}
+.card>div{padding:16px 18px 20px;display:flex;flex-direction:column;gap:8px}.card h2{font:400 24px/1.1 Silkscreen,monospace}.card p{flex:1}
+.card .row{flex-wrap:wrap}.card .btn{font-size:15px;padding:6px 10px}
+@media(max-width:940px){.cards{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:460px){.card{grid-template-columns:1fr}.card canvas{height:130px;min-height:0}}</style></head><body class="site">
+<canvas id="sky" aria-hidden="true"></canvas>
+<header>
+ <nav class="l" aria-label="Site"><button class="btn ic" id="snd" aria-label="Sound"></button><a class="btn tab" href="games.html" aria-current="page"><svg class="i" data-i="pad"></svg>GAMES</a><a class="btn tab" href="donate.html"><svg class="i" data-i="heart"></svg>DONATE</a></nav>
+ <div class="mid"><a class="home" href="index.html"><b>RARE</b>BIT</a></div>
+ <div class="r"><button class="btn gold" id="who"><svg class="i" data-i="user"></svg>ACCOUNT</button></div>
+</header>
+<main class="page"><h1 class="vh">Games</h1><div class="cards" id="cards"></div></main>
+<script src="assets/config.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/common.js"></script>
+<script src="assets/sea.js"></script>
+<script src="assets/train.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id),cv=$('sky'),cx=cv.getContext('2d');let W,H,px;
+const size=()=>{const b=cv.getBoundingClientRect();px=innerWidth<=860?2:Math.max(2,Math.round(b.height/270));W=cv.width=Math.ceil(b.width/px);H=cv.height=Math.ceil(b.height/px);SEA.reset();if(SEA.still)frame(0)};
+const go=()=>{addEventListener('resize',size);size();if(SEA.still)return;let p=0;const l=n=>{requestAnimationFrame(l);if(n-p<33)return;p=n;frame(n/1000)};requestAnimationFrame(l)};
+const frame=t=>SEA.scene(cx,W,H,PACKS[0],60,t,-200,false);
+const{CARS,ENG,CW,INK}=TRAIN;
+const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},d=new Date(),today=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const desert=()=>SEA.mk(240,110,(r,x)=>{x.fillStyle=x.createPattern(SEA.dith(['#2f7f9e','#62a8ae','#a9c6a4','#f3c987','#f2a06a'],90),'repeat');x.fillRect(0,0,240,110);
+ for(const[a,w,h]of[[14,44,30],[92,60,42],[180,50,26]])for(let y=0;y<h;y++){const s=y<h*.4?0:y<h*.6?4:8;r('#a65a4e',a-s,84-h+y,w+s*2,1);r('#8a453f',a+w*.6|0,84-h+y,w*.4+s|0,1)}
+ r('#cf8f58',0,84,240,26);r('#e2ab70',0,84,240,1);r('#d5d8e4',0,91,240,1);r('#5a382c',0,92,240,3);for(let i=0;i<40;i++)r('#b87648',SEA.hash(i)*240|0,97+SEA.hash(i+50)*12|0,4,1);
+ [5,3,4,1].forEach((k,i)=>x.drawImage(CARS[k][0],174-(i+1)*(CW+1),92-CARS[k][0].height));x.drawImage(ENG[0],174,92-ENG[0].height)});
+function card(name,about,art,daily,endless,score){
+ const c=document.createElement('section');c.className='card px';c.innerHTML='<div><h2></h2><p></p><div class="row"><a class="btn gold"></a><a class="btn">ENDLESS</a></div></div>';
+ c.prepend(art);c.querySelector('h2').textContent=name;c.querySelector('p').textContent=about;const[a,b]=c.querySelectorAll('a');a.href=daily;b.href=endless;a.textContent=score||'DAILY';return c}
+const fd=read('fathom-daily')||{},ld=read('longhaul-game-daily');
+$('cards').append(...PACKS.map(p=>{const s=fd[p.id];return card(p.name,`${p.about} ${p.prompts} prompts.`,SEA.mk(120,110,(r,x)=>SEA.scene(x,120,110,p,420,2,60)),'fathom.html#'+p.id,'fathom.html#'+p.id+'-endless',s&&s.day===today&&s.over?'DONE: '+s.depth.toLocaleString('en-US')+' M':'')}),
+ card('LONGHAUL','Trivia in reverse. You get the answer and write the question. Rare questions add better cars to your train.',desert(),'longhaul.html#daily','longhaul.html#endless',ld&&ld.day===today&&ld.over?'DONE: $'+ld.worth:''));
+$('cards').lastChild.classList.add('wide');
+go();
+}
+</script></body></html>

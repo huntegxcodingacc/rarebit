@@ -1,0 +1,70 @@
+// Matches a typed question against bank.js. No AI, no network.
+window.LONGHAUL = (() => {
+  const NUM = {zero:0,one:1,two:2,three:3,four:4,five:5,six:6,seven:7,eight:8,nine:9,ten:10,eleven:11,twelve:12,thirteen:13,first:1,second:2,third:3,fourth:4,fifth:5,sixth:6,seventh:7,eighth:8,ninth:9,tenth:10};
+  const norm = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/['’]/g, '').replace(/[^\p{L}\p{N} ]/gu, ' ').replace(/\s+/g, ' ').trim();
+  const stem = w => {
+    if (w in NUM) return String(NUM[w]);
+    const o = w.match(/^(\d+)(st|nd|rd|th)$/); if (o) return o[1];
+    return w.length > 4 ? w.replace(/(ies|ing|ed|es|s|e|y)$/, '') : w.length > 3 ? w.replace(/s$/, '') : w;
+  };
+  const snd = w => w.replace(/ck|c(?![eiyh])|q/g, 'k').replace(/ph/g, 'f').replace(/z/g, 's').replace(/(.)\1/g, '$1');
+  // edit distance up to max, a swap of two letters counts as 1
+  const dist = (a, b, max) => {
+    if (Math.abs(a.length - b.length) > max) return 9;
+    let p2 = [], p = [...Array(b.length + 1).keys()];
+    for (let i = 1; i <= a.length; i++) {
+      const c = [i];
+      for (let j = 1; j <= b.length; j++) {
+        c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] !== b[j - 1]));
+        if (i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) c[j] = Math.min(c[j], p2[j - 2] + 1);
+      }
+      p2 = p; p = c;
+    }
+    return p[b.length];
+  };
+  // typos: one letter off from 5 letters up, two letters off from 8 up, and sound-alikes (kombat/combat)
+  const near = (a, b) => {
+    if (a === b) return true;
+    if (/\d/.test(a + b)) return false;
+    const x = snd(a), y = snd(b), n = Math.min(x.length, y.length);
+    if (x === y) return n > 2;
+    return n > 7 ? dist(x, y, 2) < 3 : n > 4 ? dist(x, y, 1) < 2 : n > 3 && a.length > 4 && b.length > 4 && x[0] === y[0] && dist(x, y, 1) < 2;
+  };
+  const bank = new Map(), cats = []; let cat = '', ans = null;
+  for (const raw of window.BANK.split('\n')) {
+    const l = raw.trim(); if (!l) continue;
+    if (l[0] === '#') { cat = l.slice(1).trim(); if (!cats.includes(cat)) cats.push(cat); continue }
+    if (l[0] === '@') { bank.set(l.slice(1).trim(), ans = {cat, facts: []}); continue }
+    const need = [], words = l.slice(1).trim().split(' ').map(w => {
+      const alts = w.replace(/^\*/, '').split('/');
+      if (w[0] === '*') need.push(alts.map(a => ({w: norm(a.replace(/_/g, ' ')).split(' ').map(stem), j: norm(a.replace(/_/g, ' ')).replace(/ /g, '')})));
+      return (w[0] === '*' ? alts[0] : w).replace(/_/g, ' ');
+    });
+    ans.facts.push({t: +l[0] - 1, need, text: words.join(' ') + '?'});
+  }
+  function leaks(a, q) {
+    const na = norm(a).replace(/^(a|an|the) /, ''), nq = ' ' + norm(q) + ' ', st = na.length > 4 ? na.replace(/s$/, '') : na;
+    return nq.includes(' ' + na + ' ') || (st.length > 3 && nq.includes(' ' + st));
+  }
+  // how many facts in the whole bank use a key word; words like "borders" or "evolves" prove nothing on their own
+  const uses = {state: 99, country: 99, pokemon: 99, planet: 99, game: 99, anime: 99, name: 99, color: 99, movie: 99, what: 99, like: 99, make: 99};
+  for (const {facts} of bank.values()) for (const f of facts) for (const g of f.need) for (const x of g) uses[x.j] = (uses[x.j] || 0) + 1;
+  function find(a, q, loose) {
+    const nq = norm(q), toks = nq.split(' ').map(stem), flat = nq.replace(/ /g, '');
+    const hit = x => x.w.every(w => toks.some(t => near(w, t))) || (x.j.length > 5 && flat.includes(x.j));
+    const all = bank.get(a).facts;
+    if (!loose) return all.filter(f => f.need.every(g => g.some(hit)));
+    return all.filter(f => {
+      const got = f.need.filter(g => g.some(hit));
+      return got.length * 2 >= f.need.length && got.some(g => g.some(x => x.j.length > 3 && uses[x.j] < 7 && !/^\d+$/.test(x.j) && hit(x)));
+    });
+  }
+  // rarest match wins, but stuffing in lots of facts gets you the most common one
+  // no full match: half of the key words is enough if one of them is distinctive, paid as the most common fact it fits
+  function judge(a, q) {
+    const m = find(a, q).sort((x, y) => y.t - x.t);
+    if (m.length) return m.length > 2 ? m[m.length - 1] : m[0];
+    return find(a, q, true).sort((x, y) => x.t - y.t)[0] || null;
+  }
+  return {bank, cats, norm, leaks, find, judge};
+})();

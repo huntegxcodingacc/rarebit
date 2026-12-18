@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Longhaul</title>
+<meta name="description" content="Longhaul: endless reverse trivia. Get the answer, write the rarest question, grow the train.">
+<link rel="icon" href="assets/icon.svg">
+<link rel="stylesheet" href="assets/ui.css">
+<style></style></head><body>
+<canvas id="sky" aria-hidden="true"></canvas>
+<header>
+ <div class="l"><button class="btn ic" id="snd" aria-label="Sound"></button><a class="btn ic" id="home" href="games.html" aria-label="All games"><svg class="i" data-i="home"></svg></a><a class="btn tab" id="t-daily" href="#daily"><svg class="i" data-i="sun"></svg><span>DAILY<small>Today's seven</small></span></a><a class="btn tab" id="t-endless" href="#endless"><svg class="i" data-i="moon"></svg><span>ENDLESS<small>Never stops</small></span></a></div>
+ <h1><a href="games.html">LONGHAUL</a></h1>
+ <div class="r"><button class="btn gold" id="who"><svg class="i" data-i="user"></svg>ACCOUNT</button><button class="btn ic" id="b-cars" aria-label="Your cars"><svg class="i" data-i="train"></svg></button><button class="btn ic" id="b-board" aria-label="Leaderboard"><svg class="i" data-i="bars"></svg></button><button class="btn ic" id="b-help" aria-label="How to play"><svg class="i" data-i="help"></svg></button></div>
+</header>
+<main>
+ <div class="hud"><div class="chip px"><span class="lab">WORTH</span><span class="led" id="worth">$0</span></div><div class="chip px"><span class="lab" id="hl">CARS</span><span class="led" id="cars">0</span><span class="stops" id="stops"></span></div></div>
+ <div class="say"><canvas id="face" class="px" width="16" height="16" aria-hidden="true"></canvas><div class="bub px" id="msg" role="status"></div></div>
+ <section class="tick px" id="tick">
+  <div class="th"><span id="hd">ENDLESS</span><span id="hr"></span></div>
+  <div class="board"><small id="al">The answer is</small><b class="led" id="ans" aria-live="polite">? ? ?</b><div class="clock" id="clock"><div><i id="bar"></i></div><span class="led" id="secs">1:30</span></div></div>
+  <form id="ask"><input id="q" maxlength="200" autocomplete="off" aria-label="Your question" placeholder="Type a question that fits"><div class="row"><button class="btn gold" id="send">COUPLE IT</button><button class="btn" type="button" id="skip">SKIP</button></div></form>
+  <div class="sub" id="res" hidden><h2 id="rt"></h2><p id="rw"></p><p id="rc"></p><p id="rr"></p><div class="row"><button class="btn gold" id="next">NEXT STATION</button></div></div>
+  <div class="sub" id="dp" hidden><h2 id="dt"></h2><p id="dd"></p><p id="dn" hidden>Next line in <span class="led" id="cd" style="background:#0a0912;padding:2px 8px"></span></p><div class="row"><button class="btn gold" id="dgo">START</button><button class="btn gold" id="dcopy">COPY RESULT</button><button class="btn" id="dlb">LEADERBOARD</button></div></div>
+  <div class="sub" id="locked" hidden><h2>Endless is locked</h2><p>You need an account to ride it. The Daily is open to everyone.</p><div class="row"><button class="btn gold" id="lopen">LOG IN</button></div></div>
+  <div class="opts" id="opts"><label>Category<select id="cat"><option value="">Everything</option></select></label><button class="btn" id="reset" type="button">NEW TRAIN</button></div>
+ </section>
+</main>
+
+<dialog id="dcars"><div class="dh"><h2>Your train</h2><button type="button" class="btn ic x" aria-label="Close"></button></div><h3>Car types</h3><div class="kinds" id="kinds"></div><h3 id="lh">Your cars</h3><ul class="list cars" id="log"></ul></dialog>
+<dialog id="dboard"><div class="dh"><h2>Leaderboard</h2><button type="button" class="btn ic x" aria-label="Close"></button></div><p id="lm" role="status"></p><h3>Today's daily</h3><ol class="list" id="b-daily"></ol><h3>Endless, best train</h3><ol class="list" id="b-endless"></ol></dialog>
+<dialog id="dhelp"><div class="dh"><h2>How to play</h2><button type="button" class="btn ic x" aria-label="Close"></button></div>
+ <p>You get an answer. Type a question it fits, without using the answer itself. The rarer the question, the better the car.</p>
+ <p>You have 1:30 per station. A miss costs nothing, so keep trying. Running out of time costs your newest car.</p>
+ <p>Daily is seven answers, the same for everyone, one run a day. Endless never stops and needs an account.</p>
+ <p>Questions are checked against a bank of <span id="nb"></span>, by key words. Click a car on the track to see what you asked.</p></dialog>
+<script src="assets/config.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/common.js"></script>
+<script src="assets/train.js"></script>
+<script src="assets/bank.js"></script>
+<script src="assets/match.js"></script>
+<script>
+{
+const LH=window.LONGHAUL,{INK,mk,CW,CH,CARS,ENG}=TRAIN,{beep}=UI,$=id=>document.getElementById(id),KEY='longhaul-game',N=7,SECS=90;
+const T=[{n:'Gravel hopper',v:10,c:'#9a9daa'},{n:'Boxcar',v:25,c:'#c4603f'},{n:'Tanker',v:50,c:'#4fb6a6'},{n:'Dining car',v:100,c:'#5b8fe0'},{n:'Observation dome',v:200,c:'#b58cf0'},{n:'Gold vault',v:400,c:'#ffc24d'}];
+const RARE=['The obvious one','Most people know it','Decent pull','Uncommon','Rare','Almost nobody asks'];
+// the daily leaves out the fan categories; endless has everything
+const BASE={};for(const[a,v]of LH.bank)if(!['Anime','Games','Pokemon'].includes(v.cat))(BASE[v.cat]=BASE[v.cat]||[]).push(a);
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+// ---------- pixel icons and the conductor ----------
+{const P={G:'#6cbf5a',D:'#3f7f42',W:'#fff',K:'#12101f',R:'#b8383a',Y:'#ffc24d',P:'#f09a8c',L:'#d6eda0',B:'#1f8a8a'},c=$('face').getContext('2d');
+['......RRRR......','.....RRRRRR.....','..GG.RRYYRR.GG..','.GWWGKKKKKKGWWG.','.GWKGGGGGGGGKWG.','.GWKGGGGGGGGKWG.','..GGGGGGGGGGGG..','.GGGGGDGGDGGGGG.','.GGGGGGGGGGGGGG.','GPPGGGGGGGGGGPPG','GGKGGGGGGGGGGKGG','GGGKKKKKKKKKKGGG','.GGGGGGGGGGGGGG.','..LLLLLLLLLLLL..','.BBBBYRRRRYBBBB.','BBBBBBRRRRBBBBBB'].forEach((r,y)=>[...r].forEach((p,x)=>{if(P[p]){c.fillStyle=P[p];c.fillRect(x,y,1,1)}}))}
+
+// ---------- sprites ----------
+$('kinds').append(...T.map((t,i)=>{const d=document.createElement('div'),b=document.createElement('b');b.textContent=t.n;d.append(CARS[i][0],b,`$${t.v}. ${RARE[i]}`);CARS[i]=[0,1].map(f=>{const s=f?CARS[i][1]:CARS[i][0];return mk(CW,CH,(r,x)=>x.drawImage(s,0,0))});return d}));
+
+// ---------- scene ----------
+const cv=$('sky'),cx=cv.getContext('2d');
+const PAL={daily:{sky:['#2f7f9e','#62a8ae','#a9c6a4','#f3c987','#f2a06a'],far:'#c4765c',far2:'#a65a4e',mid:'#8f4742',mid2:'#74363a',g:'#cf8f58',g2:'#b87648',g3:'#e2ab70',cac:'#4f8a4a',cac2:'#35653c'},
+ endless:{sky:['#151a3a','#232a5a','#3d3a76','#6b4a86','#a35f86'],far:'#4c3a6e',far2:'#3d2e5e',mid:'#33264f',mid2:'#281e42',g:'#5a4668',g2:'#4a3959',g3:'#6f587c',cac:'#33605a',cac2:'#244641'}};
+const S_=.2,hash=n=>{let x=Math.imul(n^0x9e3779b9,0x85ebca6b);x^=x>>>13;x=Math.imul(x,0xc2b2ae35);return((x^x>>>16)>>>0)/4294967296};
+const BAY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
+let W=0,H=0,px=3,base=0,ex=0,bg={},wx=0,fx=null,parts=[],boost=0,hits=[];
+function strip(p,far){ // mesas, tiles every 480
+ return mk(480,130,r=>{const a=far?p.far:p.mid,b=far?p.far2:p.mid2;
+  for(let i=0;i<(far?5:4);i++){const w=far?60+hash(i+3)*50|0:80+hash(i+40)*60|0,h=far?50+hash(i+9)*60|0:24+hash(i+60)*38|0,x0=i*(480/(far?5:4))+hash(i+90)*20|0;
+   for(let y=0;y<h;y++){const step=y<h*.35?0:y<h*.42?3:y<h*.7?5:5+(y-h*.7)*.9|0,x=x0-step+(hash(y*7+i)*3|0),ww=w+step*2;for(const o of[0,-480,480]){r(a,x+o,130-h+y,ww,1);r(b,x+o+ww*.62|0,130-h+y,ww*.38|0,1);if(y%9===4&&y<h*.7)r(b,x+o+3,130-h+y,ww*.5|0,1)}}}
+  r(b,0,126,480,4)});
+}
+function size(){
+ const box=cv.getBoundingClientRect(),narrow=innerWidth<=860;px=narrow?2:Math.max(2,Math.round(box.height/290));
+ W=Math.ceil(box.width/px);H=Math.ceil(box.height/px);cv.width=W;cv.height=H;
+ const right=narrow?W:Math.floor((innerWidth-470)/px);ex=Math.max(20,right-(narrow?66:78));base=Math.floor(H*(narrow?.86:.69)+ex*S_);
+ for(const m in PAL){const p=PAL[m],sh=Math.ceil(H*.8);
+  bg[m]={far:strip(p,1),mid:strip(p,0),sky:mk(W,H,(r,x)=>{
+   const im=x.createImageData(W,H),rgb=p.sky.map(c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)));
+   for(let y=0;y<H;y++){const t=Math.min(.999,y/sh)*(rgb.length-1),i=t|0,f=t-i;for(let q=0;q<W;q++){const c=rgb[f>(BAY[(y&3)*4+(q&3)]+.5)/16?i+1:i],k=(y*W+q)*4;im.data[k]=c[0];im.data[k+1]=c[1];im.data[k+2]=c[2];im.data[k+3]=255}}
+   x.putImageData(im,0,0);
+   if(m==='endless'){for(let i=0;i<W*H/900;i++)r(hash(i)>.8?'#ffe9a3':'#c9c6ee',hash(i*3+1)*W|0,hash(i*5+2)*H*.55|0,1,1);const mx=ex*.62|0,my=H*.2|0;for(let y=-13;y<=13;y++){const w=Math.sqrt(182-y*y)|0;r('#f6ecd0',mx-w,my+y,w*2,1)}r('#d8cbb4',mx-6,my-5,5,4);r('#d8cbb4',mx+3,my+3,6,5);r('#d8cbb4',mx+2,my-8,3,2)}
+   else{const mx=ex*.4|0,my=H*.46|0;for(let y=-17;y<=17;y++){const w=Math.sqrt(310-y*y)|0;r('#fff0b8',mx-w,my+y,w*2,1)}}
+  })}}
+}
+const gy=x=>base-Math.floor(x*S_);
+// draw a sprite so each column sits on the slope
+function slope(s,x,y){x=Math.round(x);let c=0;while(c<s.width){const g=gy(x+c);let e=c+1;while(e<s.width&&gy(x+e)===g)e++;if(x+e>0&&x+c<W)cx.drawImage(s,c,0,e-c,s.height,x+c,g-s.height+y,e-c,s.height);c=e}}
+const R=(c,x,y,w,h)=>{cx.fillStyle=c;cx.fillRect(x|0,y|0,w,h)};
+const depot=mk(84,56,r=>{r(INK,0,12,24,18);r('#8a5a3c',1,13,22,16);for(let y=16;y<29;y+=4)r('#6d442e',1,y,22,1);r(INK,3,8,18,4);r('#5a3a2c',5,8,14,3);for(const x of[3,19])r(INK,x,30,2,26);r(INK,5,42,14,1);
+ r(INK,32,20,52,36);r('#e0a878',33,21,50,35);r('#c98d60',33,46,50,10);r(INK,30,18,56,4);r('#f0c498',31,19,52,2);for(let x=36;x<82;x+=8)r('#6d442e',x,24,3,2);r(INK,52,36,11,20);r('#1f8a8a',53,37,9,19);r(INK,38,34,9,9);r('#ffe9a3',39,35,7,7);r(INK,69,34,9,9);r('#ffe9a3',70,35,7,7)});
+function draw(now,dt){
+ const m=mode==='endless'?'endless':'daily',p=PAL[m],b=bg[m];if(!b)return;
+ boost=Math.max(0,boost-dt*.8);if(!still)wx+=dt*(16+boost*60);
+ cx.drawImage(b.sky,0,0);
+ if(m==='daily')for(let i=0;i<7;i++){const w=34+hash(i+5)*34|0,x=((hash(i)*(W+120)-wx*.12-i*31)%(W+120)+W+120)%(W+120)-80|0,y=H*(.1+hash(i+20)*.28)|0;R('#fbf3e0',x+w*.25,y-7,w*.4,7);R('#fbf3e0',x+w*.15,y-4,w*.7,4);R('#fbf3e0',x,y,w,5);R('#dfe0d6',x,y+5,w,2)}
+ const hy=base-W*S_*.35|0;
+ for(const[s,v,y]of[[b.far,.08,hy-6],[b.mid,.2,hy+26]]){const o=Math.floor(wx*v)%480;for(let x=-o;x<W;x+=480)cx.drawImage(s,x,y-110);R(m&&s===b.far?p.far2:p.mid2,0,y+20,W,H)}
+ const ox=Math.floor(wx);
+ // things behind the track
+ for(let i=Math.floor((ox-100)/640);i<=(ox+W)/640;i++)slope(depot,i*640+500-ox,-9);
+ for(let i=Math.floor((ox-20)/120);i<=(ox+W)/120;i++){const x=i*120-ox,g=gy(x);R(INK,x,g-58,3,54);R('#6d4a38',x+1,g-57,1,53);R(INK,x-7,g-54,17,2);for(let k=0;k<120;k+=2){const s=k/120,y=g-54-Math.floor(k*S_)+Math.round(Math.sin(s*Math.PI)*9);R(INK,x-6+k,y,2,1)}}
+ // ground
+ for(let x=0;x<W;){const g=gy(x);let e=x+1;while(e<W&&gy(e)===g)e++;const w=e-x;R(p.g,x,g-6,w,H);R(p.g3,x,g-6,w,1);R('#e6d9c2',x,g+4,w,3);R('#b9a68e',x,g+7,w,3);R('#7d6a60',x,g+10,w,1);x=e}
+ for(let i=Math.floor(ox/7);i<=(ox+W)/7;i++){const x=i*7-ox;R('#5a382c',x,gy(x)+1,4,3)}
+ for(let x=0;x<W;){const g=gy(x);let e=x+1;while(e<W&&gy(e)===g)e++;R('#d5d8e4',x,g-1,e-x,1);R('#4a4658',x,g,e-x,1);x=e}
+ const items=[];
+ for(let i=Math.floor((ox-30)/9);i<=(ox+W)/9;i++){const h=hash(i*13+7),x=i*9+(h*8|0)-ox,d=14+hash(i*31)*(H-base+W*S_)|0,y=gy(x)+d;if(h>.94&&d>26)items.push([y,x,1]);else if(h>.88)items.push([y,x,2]);else R(h>.45?p.g2:p.g3,x,y,h>.6?3:2,1)}
+ items.sort((a,b)=>a[0]-b[0]).forEach(([y,x,k])=>{if(k===2){R(INK,x-1,y-4,9,5);R('#a98572',x,y-3,7,3);R('#cfae96',x+1,y-4,4,1)}
+  else{R(INK,x-1,y-27,8,28);R(p.cac,x,y-26,6,26);R(p.cac2,x+4,y-26,2,26);R(INK,x-8,y-18,8,10);R(p.cac,x-7,y-17,3,8);R(p.cac,x-7,y-12,7,3);R(INK,x+6,y-21,8,11);R(p.cac2,x+9,y-20,3,9);R(p.cac2,x+6,y-14,5,3)}});
+ // train, newest car right behind the engine
+ const f=still?0:Math.floor(wx/3)&1,C=run()?run().cars:[];hits=[];
+ let push=0,drop=0,t=0;
+ if(fx){t=(now-fx.t)/1000;if(t>1)fx=null;else if(fx.k==='add'){push=Math.min(1,t/.3)-1;const q=Math.min(1,Math.max(0,(t-.15)/.5));drop=q<1?-(1-q*q)*H*.7:-Math.abs(Math.sin((t-.65)*9))*5*(1-t)}else push=1-Math.min(1,Math.max(0,(t-.3)/.4))}
+ for(let i=0;i<C.length&&i<40;i++){const c=C[C.length-1-i],nw=fx&&fx.k==='add'&&!i,x=ex-(i+1)*(CW+1)-(nw?0:push*(CW+1)*(fx&&fx.k==='add'?1:1));if(x<-CW)break;slope(CARS[c.t][f],x,nw?drop:0);hits.push([x,C.length-1-i])}
+ if(fx&&fx.k==='lose'){const x=ex-(CW+1)-t*30;slope(CARS[fx.c][0],x,-Math.sin(Math.min(1,t*1.6)*Math.PI)*30+(t>.62?(t-.62)*400:0))}
+ slope(ENG[f],ex,0);
+ if(!still&&Math.random()<dt*(2.6+boost*8))parts.push({x:ex+48,y:gy(ex+48)-42,vx:-14-boost*30,vy:-14,l:1.6,s:3,c:0});
+ parts=parts.filter(q=>(q.l-=dt)>0);
+ for(const q of parts){q.x+=q.vx*dt;q.y+=q.vy*dt;if(q.c)q.vy+=90*dt;const z=q.c?2:q.s+(1.6-q.l)*5|0;if(q.c)R(q.c,q.x,q.y,2,2);else{R(m==='daily'?'#fffaf0':'#b8b2d4',q.x-z/2,q.y-z/2+1,z,Math.max(1,z-2));R(m==='daily'?'#fffaf0':'#b8b2d4',q.x-z/2+1,q.y-z/2,Math.max(1,z-2),z)}}
+}
+function effect(k,c){boost=k==='add'?1:0;if(still)return;fx={k,c,t:performance.now()};if(k==='add'&&c>3)for(let i=0;i<50;i++)parts.push({x:ex-20+Math.random()*10,y:gy(ex)-30,vx:(Math.random()-.5)*160,vy:-50-Math.random()*90,l:1.5,c:['#ffc24d','#6cbf5a','#f09a8c','#8fdcea'][i&3]})}
+cv.onclick=e=>{const b=cv.getBoundingClientRect(),x=(e.clientX-b.left)/px,y=(e.clientY-b.top)/px,h=hits.find(h=>x>=h[0]&&x<h[0]+CW&&y>gy(x)-32&&y<gy(x)+4);if(h){const c=run().cars[h[1]];msg(`${c.a}: ${c.q}`)}};
+addEventListener('resize',size);
+
+// ---------- state ----------
+const FRESH=()=>({cars:[],n:0,worth:0,best:0,bestN:0,used:[],pool:[],cat:'',cur:'',asked:{},miss:[]});
+let user=null,S=FRESH(),D=null,mode='',done=false,left=SECS,armed=false,judged='';
+try{D=JSON.parse(localStorage.getItem(KEY+'-daily'))}catch(e){}
+if(D&&D.v!==2)D=null;
+function loadS(){ // each account has its own endless train
+ S=FRESH();try{if(user)Object.assign(S,JSON.parse(localStorage.getItem(KEY+'-'+user.id)||'{}'))}catch(e){}
+ S.pool=S.size===LH.bank.size?S.pool.filter(a=>LH.bank.has(a)):[];if(!LH.bank.has(S.cur))S.cur='';if(!LH.cats.includes(S.cat))S.cat='';$('cat').value=S.cat;
+}
+const save=()=>{try{if(user)localStorage.setItem(KEY+'-'+user.id,JSON.stringify(S));localStorage.setItem(KEY+'-daily',JSON.stringify(D))}catch(e){}if(user)API.push()};
+const run=()=>mode==='daily'?D:S,money=n=>'$'+n.toLocaleString('en-US'),msg=t=>$('msg').textContent=t;
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+// same date = same seven answers for everyone, each from a different category; a category repeats only once its list is used up
+function dailySet(day){
+ const [y,m,d]=day.split('-').map(Number),num=Math.round(Date.UTC(y,m-1,d)/864e5),cats=Object.keys(BASE),out=[];
+ for(let k=0;k<N;k++){
+  const c=(num+k)%cats.length,a=[...BASE[cats[c]]],cyc=Math.floor(num/a.length);let x=(cyc*2654435761+c*40503)>>>0;
+  const rnd=()=>{x=(x+0x6D2B79F5)>>>0;let t=Math.imul(x^x>>>15,1|x);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+  for(let i=a.length-1;i>0;i--){const j=rnd()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}
+  out.push(a[num%a.length]);
+ }
+ return out;
+}
+// big categories come up more, but not in proportion to their size
+const deal=c=>{const n={};LH.bank.forEach(v=>n[v.cat]=(n[v.cat]||0)+1);return[...LH.bank].filter(([,v])=>!c||v.cat===c).map(([a,v])=>[-Math.log(1-Math.random())*Math.sqrt(n[v.cat]),a]).sort((a,b)=>b[0]-a[0]).map(x=>x[1])};
+const cur=()=>mode==='daily'?(D&&D.end&&!D.over?dailySet(D.day)[D.i]:''):user?S.cur:'';
+
+// ---------- screen ----------
+function stats(){
+ const r=run(),daily=mode==='daily';$('worth').textContent=money(r.worth);
+ $('hl').textContent=daily?'STOPS':'CARS';$('cars').hidden=daily;$('cars').textContent=r.n;$('stops').hidden=!daily;
+ if(daily){const l=D.log||[];$('stops').innerHTML=Array.from({length:N},(_,i)=>l[i]>=0?`<i style="background:${T[l[i]].c}"></i>`:`<i class="${i<D.i?'no':''}"></i>`).join('');$('stops').setAttribute('aria-label',`${D.i} of ${N} done`)}
+ $('hd').textContent=daily?'DAILY':'ENDLESS';$('hr').textContent=daily?D.over?'DONE':`STATION ${Math.min(N,D.i+(done?0:1))} OF ${N}`:user?'BEST '+money(S.best):'';
+}
+function cars(){
+ const C=run().cars;$('lh').textContent=mode==='daily'?"Today's cars":'Your cars';
+ $('log').replaceChildren(...(C.length?C.slice(-60).reverse().map(c=>{const li=document.createElement('li'),e=(t,v)=>Object.assign(document.createElement(t),{textContent:v});li.append(e('b',c.a),e('span',`${T[c.t].n}, ${money(T[c.t].v)}`),e('em',c.q));return li}):[Object.assign(document.createElement('li'),{textContent:'No cars yet. Just an engine.'})]));
+ stats();
+}
+const sign=(l,t)=>{$('al').textContent=l;$('ans').textContent=t};
+const panes=k=>{for(const p of['ask','res','dp','locked'])$(p).hidden=p!==k};
+function clock(sec){const on=!!cur()&&!done;$('clock').hidden=!on;if(!on)return;$('bar').style.width=Math.max(0,sec/SECS*100)+'%';const n=Math.max(0,Math.ceil(sec)),t=(n/60|0)+':'+String(n%60).padStart(2,'0');if($('secs').textContent!==t)$('secs').textContent=t;$('tick').classList.toggle('low',n<=10)}
+function show(){done=false;panes('ask');sign('The answer is',cur());$('q').value='';left=SECS;clock(mode==='daily'&&D.end?(D.end-Date.now())/1000:SECS);$('skip').textContent=mode==='daily'?'PASS':'SKIP';stats()}
+function dailyPanel(){
+ done=false;panes('dp');$('clock').hidden=true;D.over?sign('Your train is worth',money(D.worth)):sign('Next answer','? ? ?');$('tick').classList.remove('low');
+ $('dt').textContent=D.over?'End of the daily':D.i?`Station ${D.i+1} of ${N}`:"Today's daily";
+ $('dd').textContent=D.over?`${D.n} ${D.n===1?'car':'cars'} made it.${user?'':' Log in to post it on the leaderboard.'}`:D.i?'Your train is waiting.':'Seven answers, the same for everyone. 1:30 each, one run a day.';
+ $('dgo').hidden=D.over;$('dgo').textContent=D.i?'CONTINUE':'START';$('dcopy').hidden=$('dlb').hidden=$('dn').hidden=!D.over;
+ msg(D.over?"That's the whole line. Same time tomorrow.":D.i?'Still here? Good. So is the train.':'Daily run. Try not to lose any cars.');stats();
+}
+function dailyGo(){if(D.over)return dailyPanel();D.end=Date.now()+SECS*1000;save();show();msg('What question gets that answer?');$('q').focus({preventScroll:true})}
+function dailyStep(t){(D.log=D.log||[])[D.i]=t;D.i++;D.end=0;if(D.i>=N){D.over=true;sync()}save()}
+function advance(focus){
+ if(S.cur){S.used.push(S.cur);S.used=S.used.slice(-600)}
+ const last=S.cur;judged='';
+ if(!S.pool.length){S.pool=deal(S.cat);S.size=LH.bank.size;if(S.pool.length>1&&S.pool[S.pool.length-1]===last)S.pool.unshift(S.pool.pop())}
+ S.cur=S.pool.pop();save();show();msg('What question gets that answer?');
+ if(focus)$('q').focus({preventScroll:true});
+}
+function result(t,w,c,r,say){done=true;if(mode==='endless')judged=S.cur;panes('res');$('rt').textContent=t;$('rw').textContent=w;$('rc').textContent=c;$('rr').textContent=r;$('clock').hidden=true;$('tick').classList.remove('low');$('next').textContent=mode==='daily'&&D.over?'SEE YOUR TOTAL':'NEXT STATION';msg(say);stats();$('next').focus({preventScroll:true})}
+function timeout(){
+ const r=run(),c=r.cars.pop();if(c){r.n--;r.worth-=T[c.t].v;effect('lose',c.t)}
+ if(mode==='daily')dailyStep(-1);save();cars();beep([[220,.15],[165,.3]],'sawtooth');
+ result('Too slow',c?`Lost your ${T[c.t].n.toLowerCase()}.`:'Nothing to lose yet.','','',c?'There goes a car.':'Clock ran out.');
+}
+$('ask').onsubmit=e=>{
+ e.preventDefault();
+ const q=$('q').value.trim(),a=cur();if(done||!a||!q)return;
+ if(mode==='daily'&&Date.now()>D.end)return;
+ const no=t=>{$('q').select();beep([[200,.12]]);msg(t)};
+ if(LH.norm(q).split(' ').length<3)return no('At least three words.');
+ if(LH.leaks(a,q))return no('You put the answer in the question. Take it out.');
+ const f=LH.judge(a,q);
+ if(!f){if(!S.miss.some(m=>m.a===a&&m.q===q)){S.miss.push({a,q});S.miss=S.miss.slice(-100);save()}return no('Not in the bank. Try another angle.')}
+ const all=LH.bank.get(a).facts,old=mode==='endless'&&S.asked[a]||[];
+ if(old.includes(f.text))return no('You already used that one. Find a new one.');
+ if(mode==='endless'){const n=[...old,f.text];S.asked[a]=n.length>=all.length?[]:n}
+ const r=run(),t=f.t;r.cars.push({t,a,q});r.cars=r.cars.slice(-500);r.n++;r.worth+=T[t].v;
+ if(mode==='daily')dailyStep(t);else if(S.worth>S.best){S.best=S.worth;S.bestN=S.n;sync()}
+ save();cars();effect('add',t);beep([[392,.08],[523,.08],[659,.1],...(t>3?[[784,.1],[1047,.25]]:[])]);
+ const hard=all.filter(x=>x.t>t&&!old.includes(x.text)),h=hard[Math.random()*hard.length|0];
+ result(`${T[t].n}, ${money(T[t].v)}`,'Counted as: '+f.text,t?'Most people ask: '+all[0].text:'',h?'Rarer: '+h.text:'Nothing rarer in the bank.',RARE[t]+'.');
+};
+$('next').onclick=()=>mode==='daily'?dailyGo():advance(true);
+$('skip').onclick=()=>{if(!cur())return;if(mode!=='daily')return advance(true);dailyStep(-1);dailyGo()};
+$('dgo').onclick=dailyGo;
+$('dcopy').onclick=async()=>{const t=`Longhaul daily ${D.day}: ${D.n} cars, ${money(D.worth)}`;try{await navigator.clipboard.writeText(t);msg('Copied.')}catch(e){msg(t)}};
+$('cat').append(...LH.cats.map(c=>new Option(c,c)));
+$('cat').onchange=e=>{S.cat=e.target.value;S.pool=[];advance(true)};
+$('nb').textContent=[...LH.bank.values()].reduce((n,v)=>n+v.facts.length,0).toLocaleString('en-US')+' questions';
+$('reset').onclick=()=>{
+ if(!armed){armed=true;$('reset').textContent='SCRAP IT?';setTimeout(()=>{armed=false;$('reset').textContent='NEW TRAIN'},3500);return}
+ armed=false;$('reset').textContent='NEW TRAIN';S.cars=[];S.n=S.worth=0;save();cars();advance();
+};
+let last=performance.now();
+setInterval(()=>{
+ const now=performance.now(),dt=Math.min(1,(now-last)/1000);last=now;
+ if(mode==='daily'&&D.over&&!done){const d=new Date(),s=Math.max(0,(new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)-d)/1000|0);$('cd').textContent=[s/3600|0,(s/60|0)%60,s%60].map(x=>String(x).padStart(2,'0')).join(':');if(D.day!==today())route(true)}
+ if(done||!cur())return;
+ if(mode==='daily'){const s=(D.end-Date.now())/1000;clock(s);if(s<=0)timeout();return}
+ if(document.hidden||(document.activeElement!==$('q')&&left===SECS))return;
+ left=Math.max(0,left-dt);clock(left);if(!left)timeout();
+},200);
+
+// ---------- modes ----------
+const wanted=()=>location.hash==='#daily'?'daily':'endless';
+function route(force){
+ const v=wanted();if(v===mode&&!force)return;
+ mode=v;fx=null;for(const k of['endless','daily'])v===k?$('t-'+k).setAttribute('aria-current','page'):$('t-'+k).removeAttribute('aria-current');
+ $('opts').hidden=v==='daily'||!user;$('tick').classList.remove('low');done=false;
+ if(v==='daily'){if(!D||D.day!==today())D={v:2,day:today(),i:0,cars:[],n:0,worth:0,end:0,over:false,log:[]};cars();cur()?show():dailyPanel()}
+ else if(!user){cars();panes('locked');sign('Next answer','? ? ?');$('clock').hidden=true;msg('Ticket, please.');if(!quiet)UI.openLogin()}
+ else{cars();if(S.cur&&judged!==S.cur){show();msg('What question gets that answer?')}else advance()} // a judged answer cannot be answered again
+}
+addEventListener('hashchange',()=>route());
+
+// ---------- leaderboard ----------
+const lm=t=>$('lm').textContent=t,num=x=>Number.isFinite(x)?Math.max(0,Math.round(x)):0;
+let syncing=Promise.resolve();
+function sync(){return syncing=syncing.then(async()=>{
+ if(!user)return;const me=user;
+ try{
+  const o=(await API.scores('longhaul')).find(x=>x.id===me.id)||{};
+  const n={id:me.id,name:me.name,best:Math.max(num(o.best),S.best),cars:S.best>num(o.best)?S.bestN:num(o.cars),day:o.day||'',dworth:num(o.dworth),dcars:num(o.dcars)};
+  // a finished daily belongs to the first account that posts it
+  if(D&&D.over&&D.day>n.day&&(!D.by||D.by===me.id)){D.by=me.id;save();n.day=D.day;n.dworth=D.worth;n.dcars=D.n}
+  if(Object.keys(n).some(k=>n[k]!==o[k]))await API.postScore('longhaul',n);
+ }catch(e){msg('Could not post your score.')}
+})}
+function rows(id,list,w,c,none){
+ const a=list.filter(x=>num(x[w])>0).sort((x,y)=>num(y[w])-num(x[w])).slice(0,50);
+ $(id).replaceChildren(...(a.length?a.map((x,i)=>{const li=document.createElement('li');if(user&&x.id===user.id)li.className='me';
+  const e=(t,v)=>Object.assign(document.createElement(t),{textContent:v});li.append(e('b',i+1),e('b',String(x.name||'Someone').slice(0,24)),e('span',`${money(num(x[w]))}, ${num(x[c])} cars`));return li}):[Object.assign(document.createElement('p'),{textContent:none})]));
+}
+async function board(){
+ $('dboard').showModal();await sync();
+ try{const a=await API.scores('longhaul');rows('b-daily',a.filter(x=>x.day===today()),'dworth','dcars','Nobody has finished today.');rows('b-endless',a,'best','cars','No trains posted yet.');lm(user?'':'Log in to get on the board.')}
+ catch(e){lm('Could not load the leaderboard.')}
+}
+$('b-board').onclick=$('dlb').onclick=board;
+$('b-cars').onclick=()=>$('dcars').showModal();$('b-help').onclick=()=>$('dhelp').showModal();
+// ---------- account ----------
+let quiet=false,first=true;
+UI.summary=()=>`Best train: ${money(S.best)}, ${S.bestN} cars`;UI.beforeLogout=save;$('lopen').onclick=UI.openLogin;
+size();
+UI.onUser(u=>{quiet=!!user&&!u;user=u;loadS();judged='';sync();route(true);quiet=false;
+ if(first){first=false;let p=performance.now();const loop=n=>{requestAnimationFrame(loop);if(n-p<30)return;const dt=Math.min(.1,(n-p)/1000);p=n;draw(n,dt)};requestAnimationFrame(loop)}});
+}
+</script></body></html>
