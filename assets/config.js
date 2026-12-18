@@ -10,19 +10,16 @@ window.SITE = {
   ads: {on: false, wall: true},
 
   // An email or link people can reach you at. It shows on the rules, terms and privacy pages.
-  contact: '',
+  contact: 'huntegx@gmail.com',
 
   // The buttons on the front page. Paste your links between the quotes. No link = it says SOON.
   social: {
-    tiktok: '',
-    youtube: '',
-    discord: '',
+    tiktok: 'https://www.tiktok.com/@huntegx.dr',
+    discord: 'https://discord.gg/kdQfrgXaAz',
   },
 
   // Paste your link between the quotes. Buttons with no link stay hidden.
   donate: [
-    {name: 'Ko-fi', url: ''},
-    {name: 'PayPal', url: ''},
-    {name: 'Buy Me a Coffee', url: ''},
+    {name: 'Ko-fi', url: 'https://ko-fi.com/huntegx'},
   ],
 };
