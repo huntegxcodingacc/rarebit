@@ -4,11 +4,17 @@
 <title>Rarebit</title>
 <meta name="description" content="Pixel art trivia games. Name the rarest answer, write the rarest question. A new daily every day, or play forever.">
 <link rel="icon" href="assets/icon.svg">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<meta property="og:title" content="Rarebit">
+<meta property="og:description" content="Pixel art trivia games. Name the rarest answer, write the rarest question. A new daily every day, or play forever.">
+<meta property="og:image" content="https://rarebit-gold.vercel.app/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="assets/ui.css">
 <style>.site .tab{min-width:0}.rar{list-style:none;margin:0 0 18px;padding:6px 14px;background:#0a0912;color:#fdf3d8;box-shadow:inset 0 0 0 3px #2d3050;text-align:left}.rar li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 14px;align-items:center;padding:10px 0;border-top:2px solid #2d3050}.rar li:first-child{border-top:0}.rar b{font:400 19px/1.3 Silkscreen,monospace;color:var(--c)}.rar span{font:400 17px/1.3 Silkscreen,monospace;color:var(--c);white-space:nowrap}.rar small{grid-column:2/-1;font-size:20px}.rar i{width:26px;height:26px;background:var(--c);box-shadow:0 0 0 3px var(--ink),inset -6px -6px 0 rgb(0 0 0/.25),inset 5px 5px 0 rgb(255 255 255/.35)}.rar i,.rar canvas{grid-row:1/3}.rar canvas{width:92px;height:auto;image-rendering:pixelated}
 @media(max-width:460px){.rar li{gap:0 10px}.rar b{font-size:16px}.rar span{font-size:15px}.rar canvas{width:69px}}
 
 .sm2{display:flex;justify-content:center;gap:14px}.site .sm2 .small{margin:24px 0 0}
+.mark{display:block;width:144px;height:144px;margin:-6px auto -24px;image-rendering:pixelated;animation:bob 2.8s steps(6) infinite alternate}.front h1{position:relative}@media(max-width:860px){.mark{width:120px;height:120px;margin:0 auto -20px}}@media(max-height:760px) and (min-width:861px){.mark{width:96px;height:96px;margin-bottom:-16px}}
 .soc{display:flex;flex-wrap:wrap;justify-content:center;gap:18px;margin:34px 4px 0}.soc .btn{font-size:16px}.soon{cursor:default;--a:#5a5f78;--b:#42465c}.soon:hover,.soon:active{transform:none}.soon small{font-size:12px;background:var(--ink);color:var(--amber);padding:3px 6px}
 .guide{max-width:660px;margin:22vh auto 40px;text-align:left}.guide h2{font-size:26px;font-weight:400;line-height:1.25;margin:6px 0 10px}.guide p{margin-bottom:16px}.guide .row{flex-wrap:wrap}
 .front{text-align:center;padding-top:2vh;margin-top:0}
@@ -27,6 +33,7 @@
  <div class="r"><button class="btn gold" id="who"><svg class="i" data-i="user"></svg>ACCOUNT</button></div>
 </header>
 <main class="page front">
+ <img class="mark" src="assets/logo.svg" alt="" width="144" height="144">
  <h1 aria-label="Rarebit"><span aria-hidden="true" style="--i:0" class="g">R</span><span aria-hidden="true" style="--i:1" class="g">A</span><span aria-hidden="true" style="--i:2" class="g">R</span><span aria-hidden="true" style="--i:3" class="g">E</span><span aria-hidden="true" style="--i:4">B</span><span aria-hidden="true" style="--i:5">I</span><span aria-hidden="true" style="--i:6">T</span></h1>
  <p class="tag">Trivia where the obvious answer is the worst one.</p>
  <div class="two"><button class="btn gold big" id="go" hidden></button><a class="btn big pnl" id="pnl" href="admin.html" hidden></a><a class="btn big pnl ctl" id="ctl" href="control.html" hidden>CONTROL</a></div>

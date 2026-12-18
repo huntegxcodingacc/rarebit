@@ -5,8 +5,13 @@
 <meta name="robots" content="noindex">
 <meta name="description" content="Private.">
 <link rel="icon" href="assets/icon.svg">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<meta property="og:title" content="Control: Rarebit">
+<meta property="og:description" content="Private.">
+<meta property="og:image" content="https://rarebit-gold.vercel.app/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="assets/ui.css">
-<style>.site .tab{min-width:0}.home{color:#fdf3d8;text-decoration:none;font:400 26px/48px Silkscreen,monospace;text-shadow:2px 0 0 var(--ink),-2px 0 0 var(--ink),0 2px 0 var(--ink),0 -2px 0 var(--ink),2px 4px 0 var(--ink),-2px 4px 0 var(--ink)}.home b{font-weight:400;color:var(--amber)}
+<style>.site .tab{min-width:0}.home{display:inline-flex;align-items:center;gap:10px;color:#fdf3d8;text-decoration:none;font:400 26px/48px Silkscreen,monospace;text-shadow:2px 0 0 var(--ink),-2px 0 0 var(--ink),0 2px 0 var(--ink),0 -2px 0 var(--ink),2px 4px 0 var(--ink),-2px 4px 0 var(--ink)}.home b{font-weight:400;color:var(--amber)}
 .ctrl>section{max-width:560px;margin:0 auto}.ctrl h1{color:var(--text);text-shadow:none;margin:6px 0 12px}.ctop{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:16px;padding:0 4px}.site .ctop h1{font-size:30px;margin:0;color:#fdf3d8;text-shadow:2px 0 0 var(--ink),-2px 0 0 var(--ink),0 2px 0 var(--ink),0 -2px 0 var(--ink),0 5px 0 #4b3a8f}
 #say{position:sticky;top:8px;z-index:4;width:max-content;max-width:100%;min-height:0;margin:14px 0;background:var(--ink);color:#fff;padding:8px 14px}#say:empty{visibility:hidden}.cg{columns:2;column-gap:24px}.cg>section{break-inside:avoid;margin:0 4px 24px}.cg .widec{column-span:all}.cg p{margin-bottom:12px;overflow-wrap:anywhere}.cg h3{font:400 18px/1.3 Silkscreen,monospace;color:var(--red);margin:18px 0 6px;overflow-wrap:anywhere}.cg label{display:grid;gap:2px;margin-bottom:12px}
 .sw{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;padding:9px 4px;border-top:4px dotted var(--paper2)}.sw b,.cl b,summary b{font-weight:400}.sw small{display:block;font-size:19px;color:#5d5263}.sw .btn{min-width:74px;min-height:44px;font-size:15px}.sw+label{margin-top:8px}
@@ -16,7 +21,7 @@
 <canvas id="sky" aria-hidden="true"></canvas>
 <header>
  <nav class="l" aria-label="Site"><button class="btn ic" id="snd" aria-label="Sound"></button><a class="btn tab" href="games.html"><svg class="i" data-i="pad"></svg>GAMES</a><a class="btn tab" href="donate.html"><svg class="i" data-i="heart"></svg>DONATE</a><button class="btn tab" id="idea" type="button"><svg class="i" data-i="bulb"></svg><span>SUGGEST</span></button></nav>
- <div class="mid"><a class="home" href="index.html"><b>RARE</b>BIT</a></div>
+ <div class="mid"><a class="home" href="index.html"><img src="assets/logo.svg" alt="" width="48" height="48"><span><b>RARE</b>BIT</span></a></div>
  <div class="r"><button class="btn gold" id="who"><svg class="i" data-i="user"></svg>ACCOUNT</button></div>
 </header>
 <main class="page ctrl"><section class="tick px" id="no"><div class="th"><span>CONTROL</span></div><h1 id="nt">One sec</h1><p id="np2"></p><button class="btn gold" id="nl" hidden>LOG IN</button></section><div id="yes" hidden><div class="ctop"><h1>CONTROL ROOM</h1><a class="btn" href="admin.html">PLAYERS, BANS AND LOGS</a></div><p id="say" role="status"></p><div class="cg" id="cg"></div></div></main><dialog id="act" aria-labelledby="at"><form id="af"><div class="dh"><h2 id="at"></h2><button type="button" class="btn ic x" aria-label="Close"></button></div><p id="ap"></p><div id="afs"></div><p id="aer" role="alert"></p><button class="btn gold" id="ago"></button></form></dialog>

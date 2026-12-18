@@ -4,6 +4,7 @@ window.NOTES = [
     'NEW': [
       'Rarity guide on the front page: what every Fathom depth is called, its color and how deep it takes you.',
       'Press Longhaul to see how it works and what every train car is worth.',
+      'Rarebit has a logo now. Say hi to the rabbit.',
     ],
   }},
   {id: '2026-12-18b', date: 'December 18, 2026, part 2', list: {
