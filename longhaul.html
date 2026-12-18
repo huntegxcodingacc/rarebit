@@ -248,7 +248,7 @@ function sync(){return syncing=syncing.then(async()=>{
   // a finished daily belongs to the first account that posts it
   if(D&&D.over&&D.day>n.day&&(!D.by||D.by===me.id)){D.by=me.id;save();n.day=D.day;n.dworth=D.worth;n.dcars=D.n}
   if(Object.keys(n).some(k=>n[k]!==o[k]))await API.postScore('longhaul',n);
- }catch(e){msg('Could not post your score.')}
+ }catch(e){msg(/banned/.test(e.message)?e.message:'Could not post your score.')}
 })}
 function rows(id,list,w,c,none){
  const a=list.filter(x=>num(x[w])>0).sort((x,y)=>num(y[w])-num(x[w])).slice(0,50);

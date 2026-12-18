@@ -9,7 +9,7 @@ document.body.insertAdjacentHTML('beforeend',`<dialog id="pop" aria-labelledby="
  <label class="ck" id="agel" hidden><input id="age" type="checkbox"><span>I am 13 or older and I am ok with the <a href="privacy.html" target="_blank">privacy page</a></span></label>
  <p id="ge" role="alert"></p>
  <div class="row"><button class="btn gold" id="gb">LOG IN</button><button class="btn" type="button" id="gs">MAKE AN ACCOUNT</button></div><button class="lk" type="button" id="fg" hidden>Forgot password?</button></form></dialog>
-<dialog id="acct"><div class="dh"><h2 id="an"></h2><button type="button" class="btn ic x" aria-label="Close"></button></div><p id="ae"></p><p id="ab"></p><p id="aerr" role="alert"></p><div class="row"><button class="btn grey" id="out">LOG OUT</button></div><button class="lk" type="button" id="del">Delete my account</button></dialog>
+<dialog id="acct"><div class="dh"><h2 id="an"></h2><button type="button" class="btn ic x" aria-label="Close"></button></div><p id="ae"></p><p id="ab"></p><p id="bnd" hidden></p><a class="btn gold" id="adm" href="admin.html" hidden>ADMIN PANEL</a><p id="aerr" role="alert"></p><div class="row"><button class="btn grey" id="out">LOG OUT</button></div><button class="lk" type="button" id="del">Delete my account</button></dialog>
 <dialog id="npw"><form id="npf"><div class="dh"><h2>New password</h2><button type="button" class="btn ic x" aria-label="Close"></button></div><label>New password<input id="np" type="password" autocomplete="new-password" minlength="8" maxlength="200" required></label><p id="ne" role="alert"></p><div class="row"><button class="btn gold">SAVE IT</button></div></form></dialog>`);
 const IC={
  on:['.....#......','....##..#...','...###...#..','######.#..#.','######..#.#.','######..#.#.','######..#.#.','######.#..#.','...###...#..','....##..#...','.....#......'],
@@ -47,7 +47,7 @@ $('gs').onclick=()=>{signing=!signing;gateUI();$('em').focus()};
 $('gate').onsubmit=async e=>{e.preventDefault();if(working)return;working=true;$('gb').disabled=$('gs').disabled=true;$('ge').textContent='One sec…';
  try{const f={email:$('em').value,name:$('un').value,password:$('pw').value},u=await(signing?API.signup(f):API.login(f));signing=false;gateUI();setUser(u)}catch(err){$('ge').textContent=err.message||'That did not work. Try again.'}
  working=false;$('gb').disabled=$('gs').disabled=false};
-if($('who'))$('who').onclick=()=>{if(!user)return openLogin();$('an').textContent=user.name;$('ae').textContent=user.email;$('ab').textContent=ui.summary();$('aerr').textContent='';$('acct').showModal()};
+if($('who'))$('who').onclick=()=>{if(!user)return openLogin();$('an').textContent=user.name;$('ae').textContent=user.email;$('ab').textContent=ui.summary();$('adm').hidden=!user.role;$('bnd').hidden=!user.banned;$('bnd').textContent='You are banned from the leaderboard.'+(user.reason?' Reason: '+user.reason:'');$('aerr').textContent='';$('acct').showModal()};
 $('out').onclick=async()=>{ui.beforeLogout();try{await API.logout()}catch(e){}$('acct').close();setUser(null)};
 let sure=false;const unsure=()=>{sure=false;$('del').textContent='Delete my account'};
 $('del').onclick=async()=>{if(!sure){sure=true;$('del').textContent='Really? This erases your scores for good. Click again.';setTimeout(unsure,6000);return}

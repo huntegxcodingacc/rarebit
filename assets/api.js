@@ -62,7 +62,7 @@ async function pull(id){ // newest save wins; if both sides changed, they are me
  if(d.longhaul)write(k.longhaul,d.longhaul);if(d.fathom)write(k.fathom,d.fathom);write('save-stamp-'+id,r.updated_at);if(dirty)api.push();
 }
 async function flush(){clearTimeout(timer);timer=0;if(!me||!read('save-dirty-'+me.id,false))return;const id=me.id;write('save-dirty-'+id,false);try{write('save-stamp-'+id,await rpc('put_save',{p_data:bundle(id)}))}catch(e){write('save-dirty-'+id,true)}}
-async function enter(u){let name='';try{name=await rpc('my_name')}catch(e){}me={id:u.id,email:u.email,name:name||(u.user_metadata||{}).name||'Player'};try{await pull(me.id)}catch(e){}return me}
+async function enter(u){let s=null;try{s=await rpc('my_status')}catch(e){}s=s||{};if(!s.name)try{s.name=await rpc('my_name')}catch(e){}me={id:u.id,email:u.email,name:s.name||(u.user_metadata||{}).name||'Player',role:s.role||'',banned:!!s.banned,reason:s.reason||''};try{await pull(me.id)}catch(e){}return me}
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')},home=()=>new URL('index.html',location.href).href.split('#')[0];
 const api={
  cloud:true,
@@ -78,6 +78,8 @@ const api={
  onRecover(f){recover=f;if(recovering)f()},
  async scores(game){const r=await rpc('leaderboard',{p_games:game==='fathom'?FATHOM:[game],p_day:today()});return r.map(x=>({id:game==='fathom'?x.user_id+':'+x.game:x.user_id,pack:x.game,name:x.name,best:x.best,cars:x.cars,day:x.day||'',dworth:x.dworth,dcars:x.dcars}))},
  async postScore(game,r){await rpc('post_score',{p_game:game==='fathom'?r.pack:game,p_best:r.best,p_answers:r.cars,p_day:r.day||null,p_score:r.dworth,p_count:r.dcars})},
+ // staff tools. The database checks the role on every one of these
+ staff:{players:(q,show,skip)=>rpc('admin_players',{p_search:q,p_show:show,p_skip:skip}),player:id=>rpc('admin_player',{p_id:id}),ban:(id,on,why)=>rpc('admin_ban',{p_id:id,p_on:on,p_reason:why}),rename:(id,name)=>rpc('admin_rename',{p_id:id,p_name:name}),clear:(id,game)=>rpc('admin_clear',{p_id:id,p_game:game}),role:(id,role)=>rpc('admin_role',{p_id:id,p_role:role}),log:()=>rpc('admin_log')},
  // called after every change; sends a few seconds later so a fast run is one upload
  push(){if(!me)return;try{write('save-dirty-'+me.id,true)}catch(e){return}clearTimeout(timer);timer=setTimeout(flush,4000)},
 };

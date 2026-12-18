@@ -246,7 +246,7 @@ function sync(){return syncing=syncing.then(async()=>{
   // a finished daily belongs to the first account that posts it
   if(d&&d.over&&d.day>n.day&&(!d.by||d.by===me.id)){d.by=me.id;save();n.day=d.day;n.dworth=d.depth;n.dcars=d.n}
   if((n.best||n.day)&&Object.keys(n).some(k=>n[k]!==o[k]))await API.postScore('fathom',n)}
- }catch(e){msg('Could not post your score.')}
+ }catch(e){msg(/banned/.test(e.message)?e.message:'Could not post your score.')}
 })}
 function rows(id,list,w,c,none){const a=list.filter(x=>num(x[w])>0).sort((x,y)=>num(y[w])-num(x[w])).slice(0,50);$(id).replaceChildren(...(a.length?a.map((x,i)=>{const li=document.createElement('li');if(user&&x.id.startsWith(user.id+':'))li.className='me';const e=(t,v)=>Object.assign(document.createElement(t),{textContent:v});li.append(e('b',i+1),e('b',String(x.name||'Someone').slice(0,24)),e('span',`${met(num(x[w]))}, ${num(x[c])} answers`));return li}):[Object.assign(document.createElement('p'),{textContent:none})]))}
 async function fillBoard(){await sync();try{const a=(await API.scores('fathom')).filter(x=>x.pack===$('bp').value);rows('b-daily',a.filter(x=>x.day===day()),'dworth','dcars','Nobody has finished today.');rows('b-endless',a,'best','cars','No dives posted yet.');lm(user?'':'Log in to get on the board.')}catch(e){lm('Could not load the leaderboard.')}}

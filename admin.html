@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Admin: Rarebit</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="Staff only.">
+<link rel="icon" href="assets/icon.svg">
+<link rel="stylesheet" href="assets/ui.css">
+<style>.site .tab{min-width:0}.home{color:#fdf3d8;text-decoration:none;font:400 26px/48px Silkscreen,monospace;text-shadow:2px 0 0 var(--ink),-2px 0 0 var(--ink),0 2px 0 var(--ink),0 -2px 0 var(--ink),2px 4px 0 var(--ink),-2px 4px 0 var(--ink)}.home b{font-weight:400;color:var(--amber)}
+.adm>section{max-width:560px;margin:0 auto}.adm h1{color:var(--text);text-shadow:none;margin:6px 0 12px}.adm p{margin-bottom:12px;overflow-wrap:anywhere}.adm h2{font-size:26px;font-weight:400;margin-bottom:4px;overflow-wrap:anywhere}
+#yes{display:grid;grid-template-columns:380px minmax(0,1fr);gap:30px;align-items:start}#find{display:flex;gap:14px;margin-right:4px}#find .btn{flex:none}
+.tabs{display:grid;grid-template-columns:repeat(4,auto);gap:14px;margin:18px 4px 16px}.tabs .btn{font-size:14px;padding:6px 4px;min-height:44px}
+#pl,.lg{list-style:none;margin:0;padding:0}#pl{max-height:62vh;overflow:auto}#more{margin:14px 4px 0}
+.pr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;width:100%;min-height:54px;padding:8px;border:0;border-top:4px dotted var(--paper2);background:none;text-align:left;cursor:pointer;overflow-wrap:anywhere}.pr:hover{background:#efe1b9}.pr.me{background:var(--gold)}.pr small,.lg small{grid-column:1/-1;font-size:19px;color:#5d5263}.pr.me small{color:var(--text)}.pr :focus-visible,.pr:focus-visible,summary:focus-visible{outline-color:var(--navy);outline-offset:-3px}
+.pr b,.lg b,summary b{font-weight:400}.bad{color:var(--red)}.redb{--a:#b23a36;--b:#7d2522}
+.acts{display:flex;flex-wrap:wrap;gap:16px;margin:16px 4px 22px}.acts .btn,details .btn{font-size:14px;min-height:44px}
+details{border-top:4px dotted var(--paper2);padding:4px 0}summary{display:flex;justify-content:space-between;flex-wrap:wrap;gap:2px 14px;cursor:pointer;min-height:48px;align-items:center;font-size:25px}summary::before{content:"+";width:16px}details[open]>summary::before{content:"-"}summary b{flex:1}
+details h3{font:400 16px/1.2 Silkscreen,monospace;color:var(--red);margin:16px 0 4px}.lg{max-height:340px;overflow:auto}.lg li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:6px 4px;border-top:2px solid var(--paper2);overflow-wrap:anywhere}details .btn{margin:18px 4px 14px}
+#aer{min-height:26px;color:var(--red)}
+@media(max-width:1000px){#yes{grid-template-columns:minmax(0,1fr)}#pl{max-height:340px}#one{scroll-margin-top:16px}}</style></head><body class="site">
+<canvas id="sky" aria-hidden="true"></canvas>
+<header>
+ <nav class="l" aria-label="Site"><button class="btn ic" id="snd" aria-label="Sound"></button><a class="btn tab" href="games.html"><svg class="i" data-i="pad"></svg>GAMES</a><a class="btn tab" href="donate.html"><svg class="i" data-i="heart"></svg>DONATE</a></nav>
+ <div class="mid"><a class="home" href="index.html"><b>RARE</b>BIT</a></div>
+ <div class="r"><button class="btn gold" id="who"><svg class="i" data-i="user"></svg>ACCOUNT</button></div>
+</header>
+<main class="page adm"><section class="tick px" id="no"><div class="th"><span>STAFF</span></div><h1 id="nt">One sec</h1><p id="np2"></p><button class="btn gold" id="nl" hidden>LOG IN</button></section><div id="yes" hidden><section class="tick px list1"><div class="th"><span>PLAYERS</span><span id="role"></span></div><form id="find"><input id="fq" type="search" maxlength="24" placeholder="Search a username" aria-label="Search a username"><button class="btn gold">FIND</button></form><div class="tabs" role="group" aria-label="Show"><button class="btn" data-s="all">ALL</button><button class="btn" data-s="banned">BANNED</button><button class="btn" data-s="staff">STAFF</button><button class="btn" data-s="log">LOG</button></div><p id="lm2" role="status"></p><ul id="pl"></ul><button class="btn" id="more" hidden>SHOW MORE</button></section><section class="tick px" id="one"><div class="th"><span>PLAYER</span><span id="live"></span></div><div id="pv"><p>Pick a player to see their games.</p></div></section></div></main><dialog id="act"><form id="af"><div class="dh"><h2 id="at"></h2><button type="button" class="btn ic x" aria-label="Close"></button></div><p id="ap"></p><label id="afl"><span id="afn"></span><input id="ai" maxlength="200" autocomplete="off"></label><p id="aer" role="alert"></p><div class="row"><button class="btn gold" id="ago"></button></div></form></dialog>
+<script src="assets/config.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/common.js"></script>
+<script src="assets/sea.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id),cv=$('sky'),cx=cv.getContext('2d');let W,H,px;
+const size=()=>{const b=cv.getBoundingClientRect();px=innerWidth<=860?2:Math.max(2,Math.round(b.height/270));W=cv.width=Math.ceil(b.width/px);H=cv.height=Math.ceil(b.height/px);SEA.reset();if(SEA.still)frame(0)};
+const go=()=>{addEventListener('resize',size);size();if(SEA.still)return;let p=0;const l=n=>{requestAnimationFrame(l);if(n-p<33)return;p=n;frame(n/1000)};requestAnimationFrame(l)};
+const frame=t=>SEA.scene(cx,W,H,PACKS[0],2600,t,innerWidth<=1000?W*.5:W*.5,false);
+const GAME=Object.fromEntries([...PACKS.map(p=>[p.id,'Fathom '+p.name.toLowerCase()]),['longhaul','Longhaul']]),CAR=['Gravel hopper','Boxcar','Tanker','Dining car','Observation dome','Gold vault'];
+const RARE=['obvious','common','decent','uncommon','rare','almost nobody'];
+const el=(t,v,c)=>{const e=document.createElement(t);if(v!=null)e.textContent=String(v);if(c)e.className=c;return e},str=(x,n=160)=>String(x??'').slice(0,n),num=x=>Number.isFinite(+x)?Math.round(+x):0;
+const score=(g,n)=>g==='longhaul'?'$'+num(n).toLocaleString('en-US'):num(n).toLocaleString('en-US')+' m';
+const ago=t=>{const s=(Date.now()-new Date(t))/1000;return!(s>=60)?'just now':s<3600?(s/60|0)+' min ago':s<86400?(s/3600|0)+' h ago':(s/86400|0)+' days ago'};
+let show='all',rows=[],open='',at=0,watch=0,busy=false,drawn='';
+// ---------- player list ----------
+let ask=0;
+async function list(add){const my=++ask;$('lm2').textContent='Loading';$('more').hidden=true;
+ document.querySelectorAll('.tabs .btn').forEach(b=>{b.classList.toggle('gold',b.dataset.s===show);b.setAttribute('aria-pressed',b.dataset.s===show)});$('find').hidden=show==='log';
+ try{if(show==='log'){const l=await API.staff.log();if(my!==ask)return;$('pl').replaceChildren(...l.map(x=>{const b=el('button',null,'pr');b.append(el('b',`${x.actor||'Deleted staff'} ${x.action==='role'?'set role':x.action}: ${x.player||'deleted'}`),el('span',ago(x.at)),el('small',x.detail));b.onclick=()=>view(x.target);const li=el('li');li.append(b);return li}));$('lm2').textContent=l.length?'':'Nothing yet.';return}
+  const r=await API.staff.players($('fq').value.trim(),show,add?rows.length:0);if(my!==ask)return;const more=r.length>50;rows=(add?rows:[]).concat(r.slice(0,50));$('more').hidden=!more;$('lm2').textContent=rows.length?'':'No players found.';mark()}catch(e){if(my===ask)$('lm2').textContent=e.message}}
+function mark(){$('pl').replaceChildren(...rows.map(p=>{const li=el('li'),b=el('button',null,'pr'+(p.id===open?' me':''));b.append(el('b',p.name),el('span',p.banned?'BANNED':(p.role||'').toUpperCase(),p.banned?'bad':''),el('small','Active '+ago(p.seen)));b.onclick=()=>view(p.id);li.append(b);return li}))}
+$('find').onsubmit=e=>{e.preventDefault();list()};$('more').onclick=()=>list(true);document.querySelectorAll('.tabs .btn').forEach(b=>b.onclick=()=>{show=b.dataset.s;list()});
+// ---------- one player ----------
+async function view(id,quiet){if(!id)return;const my=++at;open=id;if(!quiet){drawn='';mark2();$('pv').replaceChildren(el('p','Loading'))}
+ try{const p=await API.staff.player(id);if(my!==at)return;if(!p){$('pv').replaceChildren(el('p','That player deleted their account.'));open='';return}
+  const k=JSON.stringify(p);if(k!==drawn){drawn=k;draw(p,quiet)}$('live').textContent='UPDATES BY ITSELF';if(!quiet&&innerWidth<1000)$('one').scrollIntoView()}catch(e){if(my===at){$('live').textContent='';if(!quiet)$('pv').replaceChildren(el('p',e.message))}}}
+const mark2=()=>{if(show!=='log')mark()};
+function lines(list,f){const u=el('ol',null,'lg');u.append(...list.map(x=>{const li=el('li');li.append(...f(x||{}));return li}));return u}
+function draw(p,keep){const v=$('pv'),was=keep?new Set([...v.querySelectorAll('details[open]')].map(d=>d.dataset.k)):new Set(),out=[];
+ const h=el('h2',p.name);out.push(h,el('p',[p.role?p.role.toUpperCase():'Player','joined '+new Date(p.created).toLocaleDateString('en-US'),p.saved?'last save '+ago(p.saved):'no endless games yet'].join(', ')));
+ if(p.banned)out.push(el('p','Banned. '+(p.reason||'No reason written.'),'bad'));
+ if(p.can){const r=el('div',null,'acts'),b=(t,f,c)=>{const x=el('button',t,'btn '+(c||''));x.type='button';x.onclick=f;r.append(x)};
+  b('RENAME',()=>pop({t:'Rename '+p.name,n:'New username',v:p.name,go:'RENAME',max:24,f:x=>API.staff.rename(p.id,x)}));
+  p.banned?b('UNBAN',()=>pop({t:'Unban '+p.name+'?',p:'Their old scores come back on the leaderboard.',go:'UNBAN',f:()=>API.staff.ban(p.id,false,'')})):b('BAN',()=>pop({t:'Ban '+p.name+'?',p:'They drop off every leaderboard and cannot post scores. They can still play.',n:'Reason (they see this)',v:'',go:'BAN',f:x=>API.staff.ban(p.id,true,x)}),'redb');
+  if(UI.user.role==='owner'){if(p.role==='admin')b('REMOVE ADMIN',()=>pop({t:'Remove '+p.name+' as admin?',go:'REMOVE',f:()=>API.staff.role(p.id,null)}));else if(!p.banned)b('MAKE ADMIN',()=>pop({t:'Make '+p.name+' an admin?',p:'They can see every player\'s games, ban, rename and erase scores. They cannot touch owners or other admins.',go:'MAKE ADMIN',f:()=>API.staff.role(p.id,'admin')}));
+   if(!p.banned)b('MAKE OWNER',()=>pop({t:'Make '+p.name+' an owner?',p:'They get everything you have, including picking admins. You cannot undo this from here, only in Supabase.',go:'MAKE OWNER',f:()=>API.staff.role(p.id,'owner')}))}
+  out.push(r)}
+ const runs=p.runs||{},bests=Object.fromEntries((p.bests||[]).map(b=>[b.game,b])),ids=Object.keys(GAME).filter(g=>bests[g]||(runs[g]&&(num(runs[g].n)||(runs[g].log||[]).length||(runs[g].miss||[]).length))||(p.dailies||[]).some(d=>d.game===g));
+ if(!ids.length)out.push(el('p','No games played yet.'));
+ for(const g of ids){const r=runs[g]||{},b=bests[g],d=el('details');d.dataset.k=g;d.open=keep?was.has(g):ids.length===1;const s=el('summary');s.append(el('b',GAME[g]),el('span',b?'Best '+score(g,b.best):'No best yet'));d.append(s);
+  if(num(r.n))d.append(el('p',`Endless right now: ${score(g,r.now)}, ${num(r.n)} answers.`+(r.cur?` On: ${str(r.cur)}`:'')));
+  if(b&&b.answers)d.append(el('p',`Best run: ${score(g,b.best)} in ${num(b.answers)} answers, about ${score(g,b.best/b.answers)} each.`));
+  const days=(p.dailies||[]).filter(x=>x.game===g);if(days.length)d.append(el('h3','Dailies'),lines(days.slice(0,10),x=>[el('b',x.day),el('span',`${score(g,x.score)}, ${num(x.answers)} of 7`)]));
+  if((r.log||[]).length)d.append(el('h3','Newest answers'),lines(r.log,x=>g==='longhaul'?[el('b',str(x.q)),el('span',CAR[num(x.t)]||''),el('small','Answer: '+str(x.a))]:[el('b',str(x.a)),el('span',RARE[num(x.t)]||''),el('small',str(x.q))]));
+  if((r.miss||[]).length)d.append(el('h3','Typed but not accepted'),lines(r.miss,x=>g==='longhaul'?[el('b',str(x.q)),el('small','Answer: '+str(x.a))]:[el('b',str(x.a)),el('small',str(x.q))]));
+  if(p.can){const c=el('button','ERASE THESE SCORES','btn redb');c.type='button';c.onclick=()=>pop({t:'Erase '+GAME[g]+' for '+p.name+'?',p:'Deletes their best, their dailies and their endless run in this game. There is no undo.',go:'ERASE',f:()=>API.staff.clear(p.id,g)});d.append(c)}
+  out.push(d)}
+ v.replaceChildren(...out)}
+// ---------- confirm popup ----------
+let job=null;
+function pop(o){job=o;$('at').textContent=o.t;$('ap').textContent=o.p||'';$('ap').hidden=!o.p;$('afl').hidden=!o.n;$('afn').textContent=o.n||'';$('ai').value=o.v||'';$('ai').maxLength=o.max||200;$('ago').textContent=o.go;$('aer').textContent='';$('act').showModal();if(o.n)$('ai').select()}
+$('af').onsubmit=async e=>{e.preventDefault();if(busy)return;busy=$('ago').disabled=true;try{await job.f($('ai').value);$('act').close();drawn='';await Promise.all([view(open,true),list()])}catch(x){$('aer').textContent=x.message}busy=$('ago').disabled=false};
+$('nl').onclick=UI.openLogin;
+UI.onUser(u=>{const ok=!!(u&&u.role&&API.staff);$('no').hidden=ok;$('yes').hidden=!ok;clearInterval(watch);at++;ask++;open='';rows=[];drawn='';$('pl').replaceChildren();$('pv').replaceChildren(el('p','Pick a player to see their games.'));
+ if(!ok){$('nt').textContent=u?'Staff only':'Log in first';$('np2').textContent=u?'This account is not an admin.':'This page is for the people who run the site.';$('nl').hidden=!!u;return}
+ $('role').textContent=u.role.toUpperCase();list();watch=setInterval(()=>{if(open&&!document.hidden&&!$('act').open)view(open,true)},8000)});
+go();
+}
+</script></body></html>
