@@ -83,39 +83,63 @@ function size(){
 }
 const gy=x=>base-Math.floor(x*S_);
 // draw a sprite so each column sits on the slope
+const DC=(c,x,y,r,a)=>{cx.globalAlpha=a;cx.fillStyle=c;for(let q=-r;q<=r;q+=2){const w=Math.sqrt(r*r-q*q)|0;cx.fillRect(x-w|0,y+q|0,w*2,2)}cx.globalAlpha=1};
 function slope(s,x,y){x=Math.round(x);let c=0;while(c<s.width){const g=gy(x+c);let e=c+1;while(e<s.width&&gy(x+e)===g)e++;if(x+e>0&&x+c<W)cx.drawImage(s,c,0,e-c,s.height,x+c,g-s.height+y,e-c,s.height);c=e}}
 const R=(c,x,y,w,h)=>{cx.fillStyle=c;cx.fillRect(x|0,y|0,w,h)};
+const tower=mk(40,70,r=>{for(const x of[6,30]){r(INK,x,30,4,40);r('#6d4a38',x+1,30,2,40)}for(let i=0;i<22;i++){r(INK,9+i,36+i,2,2);r(INK,30-i,36+i,2,2)}r(INK,2,6,36,26);r('#a06a44',3,7,34,24);for(let x=5;x<36;x+=5)r('#83522f',x,7,1,24);r(INK,3,12,34,2);r(INK,3,24,34,2);r('#c98d60',4,7,10,4);for(let i=0;i<7;i++)r(i?'#5a3a2c':INK,4+i*2,6-i,32-i*4,1);r(INK,0,28,4,3);r('#8d90a3',-2,31,4,8)}),
+ mill=mk(22,60,r=>{for(let i=0;i<58;i+=1){r(INK,10-(i*.14|0),2+i,1,1);r(INK,12+(i*.14|0),2+i,1,1);if(i%9===8)r('#6d4a38',10-(i*.14|0),2+i,3+(i*.28|0),1)}}),
+ cross=mk(16,40,r=>{r(INK,6,8,4,32);r('#d5d8e4',7,9,2,30);for(let i=0;i<14;i++){r(INK,i,i,3,3);r(INK,13-i,i,3,3)}for(let i=1;i<14;i++){r('#fff',i,i,2,1);r('#fff',13-i,i,2,1)}r(INK,0,17,16,6)});
 const depot=mk(84,56,r=>{r(INK,0,12,24,18);r('#8a5a3c',1,13,22,16);for(let y=16;y<29;y+=4)r('#6d442e',1,y,22,1);r(INK,3,8,18,4);r('#5a3a2c',5,8,14,3);for(const x of[3,19])r(INK,x,30,2,26);r(INK,5,42,14,1);
  r(INK,32,20,52,36);r('#e0a878',33,21,50,35);r('#c98d60',33,46,50,10);r(INK,30,18,56,4);r('#f0c498',31,19,52,2);for(let x=36;x<82;x+=8)r('#6d442e',x,24,3,2);r(INK,52,36,11,20);r('#1f8a8a',53,37,9,19);r(INK,38,34,9,9);r('#ffe9a3',39,35,7,7);r(INK,69,34,9,9);r('#ffe9a3',70,35,7,7)});
 function draw(now,dt){
  const m=mode==='endless'?'endless':'daily',p=PAL[m],b=bg[m];if(!b)return;
  boost=Math.max(0,boost-dt*.8);if(!still)wx+=dt*(16+boost*60);
  cx.drawImage(b.sky,0,0);
- if(m==='daily')for(let i=0;i<7;i++){const w=34+hash(i+5)*34|0,x=((hash(i)*(W+120)-wx*.12-i*31)%(W+120)+W+120)%(W+120)-80|0,y=H*(.1+hash(i+20)*.28)|0;R('#fbf3e0',x+w*.25,y-7,w*.4,7);R('#fbf3e0',x+w*.15,y-4,w*.7,4);R('#fbf3e0',x,y,w,5);R('#dfe0d6',x,y+5,w,2)}
+ if(m==='daily')for(let i=0;i<7;i++){const w=34+hash(i+5)*34|0,x=((hash(i)*(W+120)-wx*.12-i*31)%(W+120)+W+120)%(W+120)-80|0,y=H*(.1+hash(i+20)*.28)|0;R('#fffdf2',x+w*.3,y-8,w*.28,1);R('#fbf3e0',x+w*.25,y-7,w*.4,7);R('#fbf3e0',x+w*.15,y-4,w*.7,4);R('#fbf3e0',x,y,w,5);R('#dfe0d6',x,y+5,w,2);for(let k=3;k<w-4;k+=4)R('#e9e6d6',x+k,y+4,2,1);R('#c9cdc6',x+3,y+7,w-8,1)}
+ const T_=still?3:now/1000;
+ if(m==='daily'){const x=ex*.4|0,y=H*.46|0;DC('#fff0b8',x,y,27+Math.sin(T_)*1.5|0,.16);DC('#fff0b8',x,y,38,.09);
+  for(let i=0;i<4;i++){const a=T_*.35+i*1.7,bx=W*(.2+hash(i+4)*.5)+Math.cos(a)*26|0,by=H*(.2+hash(i+8)*.14)+Math.sin(a)*8|0,f=(T_*3+i|0)%4;R('#5a3a44',bx-4,by-(f?1:0),4,1);R('#5a3a44',bx+1,by-(f?1:0),4,1);R('#5a3a44',bx-1,by,3,1)}
+  const gx=((W*1.1-T_*3)%(W+80)+W+80)%(W+80)-40|0,g=H*.2+Math.sin(T_*.5)*4|0;for(let y=-11;y<=11;y++){const w=Math.sqrt(125-y*y)|0;for(let k=-w;k<w;k+=1)if(1){}R('#d8503f',gx-w,g+y,w*2,1);R('#f0ddb0',gx-(w*.45|0),g+y,w*.9|0,1);R('#a83a3a',gx+(w*.7|0),g+y,w*.3|0,1)}R(INK,gx-5,g+12,1,6);R(INK,gx+4,g+12,1,6);R(INK,gx-5,g+18,10,6);R('#a06a44',gx-4,g+19,8,4);if(Math.sin(T_*3)>.3)R('#ffc24d',gx-1,g+13,3,3)}
+ else{for(let i=0;i<30;i++)if(Math.sin(T_*2.2+i*2.1)>.75){const x=hash(i*3+1)*W|0,y=hash(i*5+2)*H*.5|0;R('#fff',x-1,y,3,1);R('#fff',x,y-1,1,3)}
+  DC('#f6ecd0',ex*.62|0,H*.2|0,22,.1);DC('#f6ecd0',ex*.62|0,H*.2|0,30,.06);
+  const s=(T_%7)/.8;if(s<1){const x=W*(.15+hash(T_/7|0)*.5)+s*90,y=H*(.06+hash((T_/7|0)+9)*.15)+s*34;for(let i=0;i<14;i++){cx.globalAlpha=(1-i/14)*(1-s*.5);R('#fff3d0',x-i*2.6,y-i,2,1)}cx.globalAlpha=1}}
  const hy=base-W*S_*.35|0;
  for(const[s,v,y]of[[b.far,.08,hy-6],[b.mid,.2,hy+26]]){const o=Math.floor(wx*v)%480;for(let x=-o;x<W;x+=480)cx.drawImage(s,x,y-110);R(m&&s===b.far?p.far2:p.mid2,0,y+20,W,H)}
  const ox=Math.floor(wx);
  // things behind the track
- for(let i=Math.floor((ox-100)/640);i<=(ox+W)/640;i++)slope(depot,i*640+500-ox,-9);
+ for(let i=Math.floor((ox-100)/640);i<=(ox+W)/640;i++){slope(depot,i*640+500-ox,-9);const a=i*640-ox;
+  {const x=a+596,g=gy(x);if(x>-60&&x<W+60&&m==='endless'){DC('#ffe9a3',x-46,g-32,13,.12+.03*Math.sin(T_*9));DC('#ffe9a3',x-15,g-32,13,.12)}}
+  slope(tower,a+180,-8);{const x=a+184,g=gy(x);for(let k=0;k<3;k++){const s=(T_*1.1+k/3)%1;R('#8fdcea',x-4,g-40+s*s*32,1,2)}}
+  {const x=a+330,g=gy(x+10)-8;if(x>-40&&x<W+20){slope(mill,x,-8);const q=g-58;for(let k=0;k<8;k++){const w=T_*1.6+k*Math.PI/4;for(let z=3;z<12;z++)R(z>6?'#e6e2d6':INK,x+11+Math.cos(w)*z,q+Math.sin(w)*z,2,2)}R(INK,x+9,q-2,5,5);R('#d8503f',x+10,q-1,3,3)}}
+  {const x=a+430,g=gy(x+8)-8;if(x>-20&&x<W){slope(cross,x,-8);const on=(T_*2.4|0)&1;R(on?'#ff5a4a':'#5a1f1c',x+2,g-21,4,4);R(on?'#5a1f1c':'#ff5a4a',x+10,g-21,4,4);DC('#ff5a4a',x+(on?4:12),g-19,8,.16)}}}
  for(let i=Math.floor((ox-20)/120);i<=(ox+W)/120;i++){const x=i*120-ox,g=gy(x);R(INK,x,g-58,3,54);R('#6d4a38',x+1,g-57,1,53);R(INK,x-7,g-54,17,2);for(let k=0;k<120;k+=2){const s=k/120,y=g-54-Math.floor(k*S_)+Math.round(Math.sin(s*Math.PI)*9);R(INK,x-6+k,y,2,1)}}
  // ground
  for(let x=0;x<W;){const g=gy(x);let e=x+1;while(e<W&&gy(e)===g)e++;const w=e-x;R(p.g,x,g-6,w,H);R(p.g3,x,g-6,w,1);R('#e6d9c2',x,g+4,w,3);R('#b9a68e',x,g+7,w,3);R('#7d6a60',x,g+10,w,1);x=e}
  for(let i=Math.floor(ox/7);i<=(ox+W)/7;i++){const x=i*7-ox;R('#5a382c',x,gy(x)+1,4,3)}
  for(let x=0;x<W;){const g=gy(x);let e=x+1;while(e<W&&gy(e)===g)e++;R('#d5d8e4',x,g-1,e-x,1);R('#4a4658',x,g,e-x,1);x=e}
+ // soft bands in the sand
+ for(const[o,c,k]of[[26,p.g2,0],[54,p.g3,1],[88,p.g2,2]])for(let x=-(ox%6);x<W;x+=6)if(hash(Math.floor((x+ox)/6)*3+k)>.35)R(c,x,gy(x)+o+Math.sin((x+ox)*.03+k)*4,5,1);
  const items=[];
  for(let i=Math.floor((ox-30)/9);i<=(ox+W)/9;i++){const h=hash(i*13+7),x=i*9+(h*8|0)-ox,d=14+hash(i*31)*(H-base+W*S_)|0,y=gy(x)+d;if(h>.94&&d>26)items.push([y,x,1]);else if(h>.88)items.push([y,x,2]);else R(h>.45?p.g2:p.g3,x,y,h>.6?3:2,1)}
  items.sort((a,b)=>a[0]-b[0]).forEach(([y,x,k])=>{if(k===2){R(INK,x-1,y-4,9,5);R('#a98572',x,y-3,7,3);R('#cfae96',x+1,y-4,4,1)}
-  else{R(INK,x-1,y-27,8,28);R(p.cac,x,y-26,6,26);R(p.cac2,x+4,y-26,2,26);R(INK,x-8,y-18,8,10);R(p.cac,x-7,y-17,3,8);R(p.cac,x-7,y-12,7,3);R(INK,x+6,y-21,8,11);R(p.cac2,x+9,y-20,3,9);R(p.cac2,x+6,y-14,5,3)}});
+  else{R(INK,x-1,y-27,8,28);R(p.cac,x,y-26,6,26);R(p.cac2,x+4,y-26,2,26);R(INK,x-8,y-18,8,10);R(p.cac,x-7,y-17,3,8);R(p.cac,x-7,y-12,7,3);R(INK,x+6,y-21,8,11);R(p.cac2,x+9,y-20,3,9);R(p.cac2,x+6,y-14,5,3);for(let k=2;k<24;k+=5)R(p.cac2,x+1,y-25+k,1,2);R('#f08aa8',x+1,y-29,4,3);R('#ffd0dc',x+2,y-29,1,1);R('#f08aa8',x-7,y-19,2,2)}});
+ // tufts of grass that lean with the wind
+ for(let i=Math.floor((ox-20)/23);i<=(ox+W)/23;i++){const h=hash(i*19+3);if(h<.45)continue;const x=i*23+h*14-ox|0,y=gy(x)+12+hash(i*41)*(H-base+W*S_)*.8|0,q=Math.round(Math.sin(T_*2+i)*1);R(p.cac2,x,y-3,1,4);R(p.cac,x-2+q,y-5,1,5);R(p.cac,x+2+q,y-4,1,4)}
+ // tumbleweed
+ if(!still){const s=(T_*.11)%1,x=W+30-s*(W+90)|0,y=gy(x)+44-Math.abs(Math.sin(T_*4))*9|0,a=T_*7;for(let k=0;k<14;k++){const w=a+k*.9,z=3+k%4;R(k&1?'#a07844':'#7c5a34',x+Math.cos(w)*z,y+Math.sin(w)*z,2,2)}}
+ if(m==='endless'){for(let i=0;i<9;i++){const x=(hash(i+33)*W-wx*.6%W+W*2+Math.sin(T_+i)*9)%W|0,y=gy(x)+20+hash(i+36)*70+Math.sin(T_*1.3+i*2)*7|0;if(Math.sin(T_*2.5+i*1.9)>0){DC('#d8ff8a',x,y,4,.18);R('#f0ffb0',x,y,1,1)}}
+  const x=240-ox%900+(ox%900>340?900:0);if(x<W+20){const y=gy(x)+40;DC('#ff9a3c',x+4,y-4,22+Math.sin(T_*11)*2|0,.13);R('#4a2c22',x-3,y,14,3);for(let k=0;k<7;k++){const h=4+hash(k+(T_*9|0)*13)*8|0;R(k%3?'#ffb03c':'#ffe98a',x+k*1.4-1,y-h,2,h)}}}
  // train, newest car right behind the engine
  const f=still?0:Math.floor(wx/3)&1,C=run()?run().cars:[];hits=[];
  let push=0,drop=0,t=0;
  if(fx){t=(now-fx.t)/1000;if(t>1)fx=null;else if(fx.k==='add'){push=Math.min(1,t/.3)-1;const q=Math.min(1,Math.max(0,(t-.15)/.5));drop=q<1?-(1-q*q)*H*.7:-Math.abs(Math.sin((t-.65)*9))*5*(1-t)}else push=1-Math.min(1,Math.max(0,(t-.3)/.4))}
  for(let i=0;i<C.length&&i<40;i++){const c=C[C.length-1-i],nw=fx&&fx.k==='add'&&!i,x=ex-(i+1)*(CW+1)-(nw?0:push*(CW+1)*(fx&&fx.k==='add'?1:1));if(x<-CW)break;slope(CARS[c.t][f],x,nw?drop:0);hits.push([x,C.length-1-i])}
  if(fx&&fx.k==='lose'){const x=ex-(CW+1)-t*30;slope(CARS[fx.c][0],x,-Math.sin(Math.min(1,t*1.6)*Math.PI)*30+(t>.62?(t-.62)*400:0))}
- slope(ENG[f],ex,0);
- if(!still&&Math.random()<dt*(2.6+boost*8))parts.push({x:ex+48,y:gy(ex+48)-42,vx:-14-boost*30,vy:-14,l:1.6,s:3,c:0});
+ if(m==='endless'){const x=ex+58,y=gy(ex+50)-24;for(let i=0;i<34;i++){cx.globalAlpha=.2*(1-i/34);R('#fff1b8',x+i*4,y-i*.9-i*S_*4+i*.5,4,4+i*1.7)}cx.globalAlpha=1}
+ slope(ENG[f],ex,0);if(!still&&Math.random()<dt*9)parts.push({x:ex-C.length%6*8+Math.random()*50,y:gy(ex+20)+2,vx:-22-Math.random()*16,vy:-5,l:.5,s:1,c:p.g3});
+ if(!still&&Math.random()<dt*(2.6+boost*8))parts.push({x:ex+48,y:gy(ex+48)-42,vx:-14-boost*30,vy:-14,l:1.6,s:3,c:0});if(!still&&Math.random()<dt*3*(m==='endless'?1:.3))parts.push({x:ex+48,y:gy(ex+48)-40,vx:-20-Math.random()*20,vy:-26,l:.7,s:1,c:'#ffb03c'});
  parts=parts.filter(q=>(q.l-=dt)>0);
- for(const q of parts){q.x+=q.vx*dt;q.y+=q.vy*dt;if(q.c)q.vy+=90*dt;const z=q.c?2:q.s+(1.6-q.l)*5|0;if(q.c)R(q.c,q.x,q.y,2,2);else{R(m==='daily'?'#fffaf0':'#b8b2d4',q.x-z/2,q.y-z/2+1,z,Math.max(1,z-2));R(m==='daily'?'#fffaf0':'#b8b2d4',q.x-z/2+1,q.y-z/2,Math.max(1,z-2),z)}}
+ for(const q of parts){q.x+=q.vx*dt;q.y+=q.vy*dt;if(q.c)q.vy+=90*dt;const z=q.c?2:q.s+(1.6-q.l)*5|0;if(q.c)R(q.c,q.x,q.y,2,2);else{R(m==='daily'?'#fffaf0':'#b8b2d4',q.x-z/2,q.y-z/2+1,z,Math.max(1,z-2));R(m==='daily'?'#fffaf0':'#b8b2d4',q.x-z/2+1,q.y-z/2,Math.max(1,z-2),z);if(z>4)R(m==='daily'?'#e4dcc8':'#948cb8',q.x-z/2+1,q.y+z/2-2,z-2,1)}}
 }
 function effect(k,c){boost=k==='add'?1:0;if(still)return;fx={k,c,t:performance.now()};if(k==='add'&&c>3)for(let i=0;i<50;i++)parts.push({x:ex-20+Math.random()*10,y:gy(ex)-30,vx:(Math.random()-.5)*160,vy:-50-Math.random()*90,l:1.5,c:['#ffc24d','#6cbf5a','#f09a8c','#8fdcea'][i&3]})}
 cv.onclick=e=>{const b=cv.getBoundingClientRect(),x=(e.clientX-b.left)/px,y=(e.clientY-b.top)/px,h=hits.find(h=>x>=h[0]&&x<h[0]+CW&&y>gy(x)-32&&y<gy(x)+4);if(h){const c=run().cars[h[1]];msg(`${c.a}: ${c.q}`)}};
@@ -126,8 +150,9 @@ const FRESH=()=>({cars:[],n:0,worth:0,best:0,bestN:0,used:[],pool:[],cat:'',cur:
 let user=null,S=FRESH(),D=null,mode='',done=false,left=SECS,armed=false,judged='';
 // endless: the prompt stays covered until the box is clicked, so nobody reads it with the clock stopped
 let veil=false,awayAt=0;
-// name of the admin whose typed answer is being entered right now
-let gift='';
+// name and role of whoever's typed answer is being entered right now
+let gift='',typed='',force=-1;
+const tell=(t,c)=>{if(typed&&!gift&&API.heard)API.heard({g:'longhaul',m:mode,q:cur(),a:typed,t,c});typed=''};
 try{D=JSON.parse(localStorage.getItem(KEY+'-daily'))}catch(e){}
 if(D&&D.v!==2)D=null;
 function loadS(){ // each account has its own endless train
@@ -161,7 +186,7 @@ function stats(){
  const r=run(),daily=mode==='daily';$('worth').textContent=money(r.worth);
  $('hl').textContent=daily?'STOPS':'CARS';$('cars').hidden=daily;$('cars').textContent=r.n;$('stops').hidden=!daily;
  if(daily){const l=D.log||[];$('stops').innerHTML=Array.from({length:N},(_,i)=>l[i]>=0?`<i style="background:${T[l[i]].c}"></i>`:`<i class="${i<D.i?'no':''}"></i>`).join('');$('stops').setAttribute('aria-label',`${D.i} of ${N} done`)}
- $('hd').textContent=daily?'DAILY':'ENDLESS';$('hr').textContent=daily?D.over?'DONE':`STATION ${Math.min(N,D.i+(done?0:1))} OF ${N}`:user?'BEST '+money(S.best):'';
+ $('hd').textContent=daily?'DAILY':'ENDLESS';if(window.UI&&UI.boss)UI.boss(boss);$('hr').textContent=daily?D.over?'DONE':`STATION ${Math.min(N,D.i+(done?0:1))} OF ${N}`:user?'BEST '+money(S.best):'';
 }
 function cars(){
  const C=run().cars;$('lh').textContent=mode==='daily'?"Today's cars":'Your cars';
@@ -190,7 +215,7 @@ function advance(focus){
 }
 function result(t,w,c,r,say){done=true;if(mode==='endless')judged=S.cur;panes('res');$('rt').textContent=t;$('rw').textContent=w;$('rc').textContent=c;$('rr').textContent=r;$('clock').hidden=true;$('tick').classList.remove('low');$('next').textContent=mode==='daily'&&D.over?'SEE YOUR TOTAL':'NEXT STATION';msg(say);stats();lastTry={res:String(t).slice(0,80)};shout();$('next').focus({preventScroll:true})}
 function timeout(){
- const r=run(),c=r.cars.pop();if(c){r.n--;r.worth-=T[c.t].v;if(c.by){r.gift-=T[c.t].v;r.giftN--}effect('lose',c.t)}
+ const r=run(),c=r.cars.pop();if(c){r.n=Math.max(0,r.n-1);r.worth=Math.max(0,r.worth-T[c.t].v);if(c.by){r.gift-=T[c.t].v;r.giftN--}effect('lose',c.t)}
  if(mode==='daily')dailyStep(-1);save();cars();beep([[220,.15],[165,.3]],'sawtooth');
  result('Too slow',c?`Lost your ${T[c.t].n.toLowerCase()}.`:'Nothing to lose yet.','','',c?'There goes a car.':'Clock ran out.');
 }
@@ -198,7 +223,7 @@ $('ask').onsubmit=e=>{
  e.preventDefault();
  const q=(gift&&e.gift||$('q').value).trim(),a=cur();if(done||!a||!q)return;
  if(mode==='daily'&&Date.now()>D.end)return;
- const no=t=>{$('q').select();beep([[200,.12]]);msg(t)};
+ typed=q;const no=t=>{tell(-1);$('q').select();beep([[200,.12]]);msg(t)};
  if(LH.norm(q).split(' ').length<3)return no('At least three words.');
  if(LH.leaks(a,q))return no('You put the answer in the question. Take it out.');
  const f=LH.judge(a,q);
@@ -206,13 +231,21 @@ $('ask').onsubmit=e=>{
  const all=LH.bank.get(a).facts,old=mode==='endless'&&S.asked[a]||[];
  if(old.includes(f.text))return no('You already used that one. Find a new one.');
  if(mode==='endless'){const n=[...old,f.text];S.asked[a]=n.length>=all.length?[]:n}
- const r=run(),t=f.t;r.cars.push(gift?{t,a,q,by:gift}:{t,a,q});r.cars=r.cars.slice(-500);r.n++;r.worth+=T[t].v;if(gift){r.gift=(r.gift||0)+T[t].v;r.giftN=(r.giftN||0)+1}
- const own=r.worth-(r.gift||0);
+ const r=run(),t=force<0?f.t:force;tell(t,f.text);r.cars.push(gift?{t,a,q,by:gift}:{t,a,q});r.cars=r.cars.slice(-500);r.n++;r.worth+=T[t].v;if(gift){r.gift=(r.gift||0)+T[t].v;r.giftN=(r.giftN||0)+1}
+ if(force>=0){force=-1;r.edited=1}
+ const own=r.edited?0:r.worth-(r.gift||0);
  if(mode==='daily')dailyStep(t);else if(own>S.best){S.best=own;S.bestN=S.n-(S.giftN||0);sync()}
  save();cars();effect('add',t);beep([[392,.08],[523,.08],[659,.1],...(t>3?[[784,.1],[1047,.25]]:[])]);
  const hard=all.filter(x=>x.t>t&&!old.includes(x.text)),h=hard[Math.random()*hard.length|0];
- result(`${T[t].n}, ${money(T[t].v)}`,'Counted as: '+f.text,t?'Most people ask: '+all[0].text:'',h?'Rarer: '+h.text:'Nothing rarer in the bank.',gift?gift+' (admin) typed that one. It stays off the leaderboard.':RARE[t]+'.');
+ result(`${T[t].n}, ${money(T[t].v)}`,'Counted as: '+f.text,t?'Most people ask: '+all[0].text:'',h?'Rarer: '+h.text:'Nothing rarer in the bank.',gift?gift+' typed that one. It stays off the leaderboard.':RARE[t]+(r.edited?'. Edited run, so no leaderboard.':'.'));
 };
+// owner menu: changes the run on screen, which then stays off the leaderboard
+const boss={tiers:T.map(t=>`${t.n}, ${money(t.v)}`),score:'Train worth ($)',
+ get:()=>run()?{round:mode==='daily'?Math.min(N,D.i+1):S.n,score:run().worth,time:Math.max(0,Math.ceil(mode==='daily'?D.end?(D.end-Date.now())/1000:SECS:left)),next:force,most:mode==='daily'?N:99999}:null,
+ set(v){const r=run();if(!r)return;force=v.next;if(v.score!==undefined){r.worth=v.score;r.edited=1}
+  if(v.time!==undefined&&cur()&&!done){if(mode==='daily')D.end=Date.now()+v.time*1000;else left=v.time;r.edited=1}
+  if(v.round!==undefined){r.edited=1;if(mode==='daily'){D.i=v.round-1;D.log=Array.from({length:D.i},(_,i)=>(D.log||[])[i]??-1);D.over=false;D.end=0;save();dailyGo();return}r.n=v.round}
+  save();stats();shout()}};
 $('next').onclick=()=>mode==='daily'?dailyGo():advance(true);
 $('skip').onclick=()=>{if(!cur())return;if(mode!=='daily')return advance(true);dailyStep(-1);dailyGo()};
 $('dgo').onclick=dailyGo;
@@ -222,7 +255,7 @@ $('cat').onchange=e=>{S.cat=e.target.value;S.pool=[];advance(true)};
 $('nb').textContent=[...LH.bank.values()].reduce((n,v)=>n+v.facts.length,0).toLocaleString('en-US')+' questions';
 $('reset').onclick=()=>{
  if(!armed){armed=true;$('reset').textContent='SCRAP IT?';setTimeout(()=>{armed=false;$('reset').textContent='NEW TRAIN'},3500);return}
- armed=false;$('reset').textContent='NEW TRAIN';S.cars=[];S.n=S.worth=S.gift=S.giftN=0;save();cars();advance();
+ armed=false;$('reset').textContent='NEW TRAIN';S.cars=[];S.n=S.worth=S.gift=S.giftN=S.edited=0;save();cars();advance();
 };
 let last=performance.now();
 setInterval(()=>{
@@ -249,7 +282,7 @@ document.addEventListener('visibilitychange',()=>{const on=cur()&&!done&&!veil;i
  if(awayAt&&on&&mode==='endless'&&performance.now()-awayAt>2000){advance();msg('You left, so here is a new one.')}awayAt=0;shout()});
 $('q').addEventListener('input',()=>{if(API.typing&&!veil)API.typing($('q').value)});
 // an admin typed an answer for this player. A wrong one costs nothing and leaves their own text alone
-if(API.onType)API.onType((text,by)=>{if(done||veil||!cur()||!text)return;const mine=$('q').value;gift=by;try{$('ask').onsubmit({preventDefault(){},gift:text})}finally{gift=''}if(!done){$('q').value=mine;lastTry={q:text,ok:0,by};msg(by+' (admin) tried "'+text+'". Not accepted.');shout()}});
+if(API.onType)API.onType((text,by)=>{if(done||veil||!cur()||!text)return;const mine=$('q').value;gift=by;try{$('ask').onsubmit({preventDefault(){},gift:text})}finally{gift=''}if(!done){$('q').value=mine;lastTry={q:text,ok:0,by};msg(by+' tried "'+text+'". Not accepted.');shout()}});
 $('q').addEventListener('paste',e=>{e.preventDefault();msg('No pasting. Type it.')});$('q').addEventListener('drop',e=>e.preventDefault());
 addEventListener('hashchange',()=>route());
 
@@ -262,7 +295,7 @@ function sync(){return syncing=syncing.then(async()=>{
   const o=(await API.scores('longhaul')).find(x=>x.id===me.id)||{};
   const n={id:me.id,name:me.name,best:Math.max(num(o.best),S.best),cars:S.best>num(o.best)?S.bestN:num(o.cars),day:o.day||'',dworth:num(o.dworth),dcars:num(o.dcars)};
   // a finished daily belongs to the first account that posts it
-  if(D&&D.over&&D.day>n.day&&(!D.by||D.by===me.id)){D.by=me.id;save();n.day=D.day;n.dworth=D.worth-(D.gift||0);n.dcars=D.n-(D.giftN||0)}
+  if(D&&D.over&&!D.edited&&D.day>n.day&&(!D.by||D.by===me.id)){D.by=me.id;save();n.day=D.day;n.dworth=D.worth-(D.gift||0);n.dcars=D.n-(D.giftN||0)}
   if(Object.keys(n).some(k=>n[k]!==o[k]))await API.postScore('longhaul',n);
  }catch(e){msg(/banned/.test(e.message)?e.message:'Could not post your score.')}
 })}

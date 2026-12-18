@@ -38,7 +38,7 @@ let air=null,airAt=0,eyes=0,typedT=0,typedV='',onType=null;
 const PRIV={config:{private:true,broadcast:{self:false}}};
 async function tuneIn(){if(air||!me||performance.now()-airAt<0)return;const id=me.id,a=air={};try{const c=await client;await c.realtime.setAuth();if(air!==a)return;
  const drop=()=>{if(air!==a)return;air=null;airAt=performance.now()+60000;c.removeChannel(a.play);c.removeChannel(a.eye)},st=s=>{if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')drop()};
- a.play=c.channel('play:'+id,PRIV).on('broadcast',{event:'type'},({payload})=>{if(onType&&payload)onType(String(payload.text||'').slice(0,120),String(payload.by||'Admin').slice(0,24))}).subscribe(st);
+ a.play=c.channel('play:'+id,PRIV).on('broadcast',{event:'type'},({payload})=>{if(onType&&payload)onType(String(payload.text||'').slice(0,120),String(payload.by||'Staff').slice(0,24)+(payload.role==='owner'?' (owner)':' (staff)'))}).subscribe(st);
  a.eye=c.channel('eye:'+id,PRIV).on('broadcast',{event:'hi'},({payload})=>{const was=eyes>performance.now();eyes=performance.now()+7000;send('echo',{t:payload&&payload.t});if(!was&&fresh)send('game',fresh())}).subscribe(st)}catch(e){if(air===a){air=null;airAt=performance.now()+60000}}}
 function tuneOut(){const a=air;air=null;airAt=0;eyes=0;if(a&&a.play)client.then(c=>{c.removeChannel(a.play);if(a.eye)c.removeChannel(a.eye)})}
 function send(event,payload){if(air&&air.play&&air.play.state==='joined')air.play.send({type:'broadcast',event,payload})}
@@ -76,7 +76,13 @@ async function pull(id){ // newest save wins; if both sides changed, they are me
  if(d.longhaul)write(k.longhaul,d.longhaul);if(d.fathom)write(k.fathom,d.fathom);write('save-stamp-'+id,r.updated_at);if(dirty)api.push();
 }
 async function flush(){clearTimeout(timer);timer=0;if(!me||!read('save-dirty-'+me.id,false))return;const id=me.id;write('save-dirty-'+id,false);try{write('save-stamp-'+id,await rpc('put_save',{p_data:bundle(id)}))}catch(e){write('save-dirty-'+id,true)}}
-async function enter(u){let s=null;try{s=await rpc('my_status')}catch(e){}s=s||{};if(!s.name)try{s.name=await rpc('my_name')}catch(e){}me={id:u.id,email:u.email,name:s.name||(u.user_metadata||{}).name||'Player',role:s.role||'',banned:!!s.banned,reason:s.reason||''};try{await pull(me.id)}catch(e){}return me}
+// one line in the owner's log per visit, with a rough place (region and country)
+let arrived=false;
+async function arrive(){if(arrived)return;arrived=true;let w={};try{const r=await fetch('api/where',{signal:AbortSignal.timeout(3000)});if(r.ok)w=await r.json()}catch(e){}rpc('log_visit',{p_region:String(w.region||''),p_country:String(w.country||'')}).catch(()=>{})}
+// answers go to the log a few at a time
+let heard=[],heardT=0;
+const hear=()=>{clearTimeout(heardT);heardT=0;const a=heard.splice(0,40);return me&&a.length?rpc('log_answers',{p_items:a}).catch(()=>{}):Promise.resolve()};
+async function enter(u){let s=null;try{s=await rpc('my_status')}catch(e){}s=s||{};if(!s.name)try{s.name=await rpc('my_name')}catch(e){}me={id:u.id,email:u.email,name:s.name||(u.user_metadata||{}).name||'Player',role:s.role||'',banned:!!s.banned,reason:s.reason||''};arrive();try{await pull(me.id)}catch(e){}return me}
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')},home=()=>new URL('index.html',location.href).href.split('#')[0];
 const api={
  cloud:true,
@@ -89,7 +95,7 @@ const api={
  async verify(email,code,password){const c=await client,{data,error}=await c.auth.verifyOtp({email,token:code.replace(/\D/g,''),type:'email'});if(error)throw Error(say(error));if(password)try{await c.auth.updateUser({password})}catch(e){}return enter(data.user)},
  async resend(email){const{error}=await(await client).auth.resend({type:'signup',email});if(error)throw Error(say(error))},
  async login(f){f=clean(f);const{data,error}=await(await client).auth.signInWithPassword({email:f.email,password:f.password});if(error&&(error.code==='email_not_confirmed'||/not confirmed/i.test(error.message))){await api.resend(f.email).catch(()=>{});throw unproven(f.email)}if(error)throw Error(say(error));return enter(data.user)},
- async logout(){tuneOut();await flush();me=null;await(await client).auth.signOut({scope:'local'})},
+ async logout(){tuneOut();await Promise.all([flush(),hear(),rpc('log_out').catch(()=>{})]);arrived=false;me=null;await(await client).auth.signOut({scope:'local'})},
  async me(){const{data}=await(await client).auth.getSession();return data.session?enter(data.session.user):null},
  async remove(u){tuneOut();await rpc('delete_account');clearTimeout(timer);me=null;const k=keys(u.id);[k.longhaul,k.fathom,'save-stamp-'+u.id,'save-dirty-'+u.id].forEach(drop);await(await client).auth.signOut({scope:'local'})},
  async forgot(email){const{error}=await(await client).auth.resetPasswordForEmail(email.trim().toLowerCase(),{redirectTo:home()});if(error)throw Error(say(error))},
@@ -99,10 +105,12 @@ const api={
  async postScore(game,r){await rpc('post_score',{p_game:game==='fathom'?r.pack:game,p_best:r.best,p_answers:r.cars,p_day:r.day||null,p_score:r.dworth,p_count:r.dcars})},
  // what is on screen right now, for staff watching. At most one a second, and a ping so they show as online
  onType(f){onType=f},
+ heard(x){if(!me)return;heard.push(x);if(heard.length>=40)hear();else if(!heardT)heardT=setTimeout(hear,4000)},
+ ideas:{send:(t,b)=>rpc('send_suggestion',{p_topic:t,p_body:b}),mine:()=>rpc('my_suggestions')},
  typing(v){if(eyes<performance.now())return;typedV=String(v).slice(0,120);if(!typedT)typedT=setTimeout(()=>{typedT=0;send('box',{v:typedV})},70)},
  live(d,f){if(f)fresh=f;tuneIn();if(eyes>performance.now())send('game',d);beat=d;if(!me||liveT)return;const go=()=>{liveT=0;if(!me||!beat||document.hidden)return;const x=beat,w=performance.now();rpc('put_live',{p_data:x}).catch(()=>{});liveAt=w};liveT=setTimeout(go,Math.max(60,1000-(performance.now()-liveAt)))},
  // staff tools. The database checks the role on every one of these
- staff:{players:(q,show,skip)=>rpc('admin_players',{p_search:q,p_show:show,p_skip:skip}),player:id=>rpc('admin_player',{p_id:id}),ban:(id,on,why)=>rpc('admin_ban',{p_id:id,p_on:on,p_reason:why}),rename:(id,name)=>rpc('admin_rename',{p_id:id,p_name:name}),clear:(id,game)=>rpc('admin_clear',{p_id:id,p_game:game}),role:(id,role)=>rpc('admin_role',{p_id:id,p_role:role}),log:()=>rpc('admin_log'),live:()=>rpc('admin_live'),watch:id=>rpc('admin_watch',{p_id:id}),unflag:id=>rpc('admin_unflag',{p_id:id}),type:(id,text)=>rpc('admin_type',{p_id:id,p_text:text}),
+ staff:{players:(q,show,skip)=>rpc('admin_players',{p_search:q,p_show:show,p_skip:skip}),player:id=>rpc('admin_player',{p_id:id}),ban:(id,on,why)=>rpc('admin_ban',{p_id:id,p_on:on,p_reason:why}),rename:(id,name)=>rpc('admin_rename',{p_id:id,p_name:name}),clear:(id,game)=>rpc('admin_clear',{p_id:id,p_game:game}),role:(id,role)=>rpc('admin_role',{p_id:id,p_role:role}),log:()=>rpc('admin_log'),live:()=>rpc('admin_live'),watch:id=>rpc('admin_watch',{p_id:id}),unflag:id=>rpc('admin_unflag',{p_id:id}),counts:()=>rpc('panel_counts'),logs:(show,q,before)=>rpc('owner_logs',{p_show:show,p_search:q,p_before:before||null}),ideas:(show,before)=>rpc('staff_suggestions',{p_show:show,p_before:before||null}),askIdea:id=>rpc('staff_ask_suggestion',{p_id:id}),answerIdea:(id,yes)=>rpc('owner_answer_suggestion',{p_id:id,p_yes:yes}),askBan:(id,why)=>rpc('staff_ask_ban',{p_id:id,p_reason:why}),bans:()=>rpc('staff_ban_requests'),answerBan:(id,yes)=>rpc('owner_answer_ban',{p_id:id,p_yes:yes}),type:(id,text)=>rpc('admin_type',{p_id:id,p_text:text}),
   // listens to one player. got(kind, data): game, box or lag in seconds. Returns a function that stops it
   tune(id,got){let off=false,play,eye,tick;client.then(async c=>{await c.realtime.setAuth();if(off)return;const hi=()=>{if(eye.state==='joined'&&!document.hidden)eye.send({type:'broadcast',event:'hi',payload:{t:Date.now()}})};
    play=c.channel('play:'+id,PRIV).on('broadcast',{event:'game'},m=>got('game',m.payload)).on('broadcast',{event:'box'},m=>got('box',m.payload)).on('broadcast',{event:'echo'},m=>{const t=m.payload&&+m.payload.t;if(t)got('lag',(Date.now()-t)/2000)}).subscribe(s=>{if(s==='SUBSCRIBED'&&eye)hi()});
@@ -114,6 +122,6 @@ const api={
  push(){if(!me)return;try{write('save-dirty-'+me.id,true)}catch(e){return}clearTimeout(timer);timer=setTimeout(flush,4000)},
 };
 setInterval(()=>{if(me&&beat&&fresh&&!document.hidden&&performance.now()-liveAt>15000)api.live(fresh())},5000);
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&timer)flush()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){if(timer)flush();if(heardT)hear()}});
 return api;
 })();

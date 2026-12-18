@@ -77,7 +77,34 @@ dialog .ck{display:grid;grid-template-columns:28px 1fr;gap:12px;align-items:star
 .lk{display:block;margin:18px auto 0;min-height:44px;padding:0 10px;border:0;background:none;color:var(--text);text-decoration:underline;cursor:pointer}dialog a{color:inherit}#aerr,#ne{min-height:26px;color:var(--red)}
 h1 a{color:inherit;text-decoration:none}
 #home{flex:none}
+@media(min-width:861px) and (max-width:1420px){.tab{min-width:0}}
 @media(max-width:430px){.l,.r{gap:10px}.tab{padding:6px 9px}.lab{font-size:13px}.chip{padding:8px;gap:8px}.hud{gap:10px}.stops{gap:4px}.stops i{width:11px;height:11px}.led{font-size:19px}}
+textarea{width:100%;border:0;background:#fffaf0;color:var(--text);padding:8px 12px;box-shadow:inset 0 0 0 4px var(--ink);font:inherit;resize:vertical}
+#sge{min-height:26px}#sgm{margin-top:20px}#sgl em{white-space:pre-wrap}#acct .btn{margin-right:4px}#sgo,#adm{display:flex;margin:0 4px 16px}
+/* each rank has its own look */
+[data-rank=staff] #who{--a:#3fb5a5;--b:#27786f}[data-rank=owner] #who{--a:var(--gold);--b:var(--gold2)}
+.rk{font-size:15px}[data-rank=staff] .rk{--a:#1c5f63;--b:#123f44}[data-rank=owner] .rk{--a:#8a2f52;--b:#5d1c39}
+[data-rank=staff] header{border-top:6px solid #3fb5a5}[data-rank=owner] header{border-top:6px solid;border-image:repeating-linear-gradient(90deg,#efb54a 0 16px,#8a2f52 16px 32px) 6}
+#om{position:fixed;left:22px;bottom:22px;z-index:3;width:270px;background:var(--paper);color:var(--text)}#om summary{list-style:none;cursor:pointer;background:#8a2f52;color:#fff;font:400 16px/1 Silkscreen,monospace;padding:14px;display:flex;justify-content:space-between}#om summary::-webkit-details-marker{display:none}#om summary::after{content:"+"}#om[open] summary::after{content:"-"}
+#om form{padding:12px 14px 18px;display:grid;gap:10px;max-height:60vh;overflow:auto}#om label{display:grid;gap:2px;font-size:20px}#om input,#om select{min-height:42px}#om p{min-height:24px;font-size:20px;color:var(--red)}#om .btn{margin:0 4px}
+@media(max-width:860px){#om{position:relative;left:auto;bottom:auto;width:min(470px,calc(100% - 32px));margin:22px auto 40px}#om form{max-height:none}}
+/* motion and small detail. All of it is off when the device asks for less motion */
+.btn{transition:transform .08s steps(2)}.btn:hover{transform:translateY(-2px)}.btn:active{transform:translateY(3px)}.btn:disabled{transform:none}
+@keyframes bob{from{transform:translateY(-4px)}to{transform:translateY(5px)}}
+@keyframes pop{from{transform:translateY(18px) scale(.94);opacity:0}to{transform:none;opacity:1}}
+@keyframes hit{0%{transform:scale(1)}30%{transform:scale(1.35);color:#fff}100%{transform:scale(1)}}
+@keyframes talk{0%,100%{transform:none}25%{transform:translateY(-4px)}75%{transform:translateY(2px)}}
+@keyframes shake{0%,100%{transform:none}25%{transform:translateX(-2px)}75%{transform:translateX(2px)}}
+@keyframes march{to{background-position:16px 0}}
+@keyframes blink{50%{opacity:.35}}
+dialog[open]{animation:pop .2s steps(5)}.tick,.card{animation:pop .3s steps(6) backwards}.card:nth-child(2){animation-delay:.06s}.card:nth-child(3){animation-delay:.12s}.card:nth-child(4){animation-delay:.18s}.card:nth-child(5){animation-delay:.24s}.sub:not([hidden]){animation:pop .18s steps(4)}
+.led.hit{display:inline-block;animation:hit .35s steps(6)}.talk{animation:talk .16s steps(2) 3}.low .board{animation:shake .3s steps(2) infinite}.low .clock .led{animation:blink .6s steps(2) infinite}
+.clock div i{background-image:repeating-linear-gradient(90deg,rgb(255 255 255/.28) 0 8px,transparent 8px 16px);animation:march .6s steps(4) infinite}
+.card{transition:transform .1s steps(2)}.card:hover{transform:translateY(-4px)}
+.tick,.card,dialog{background-image:radial-gradient(rgb(190 160 100/.22) 1px,transparent 1.5px);background-size:8px 8px}
+.tick{position:relative}.tick::before,.tick::after{content:"";position:absolute;top:8px;width:6px;height:6px;background:var(--paper2);box-shadow:0 2px 0 #b9a67a}.tick::before{left:6px}.tick::after{right:6px}
+.board{box-shadow:inset 0 0 0 3px #2d3050,0 3px 0 #fff8e2;background-image:repeating-linear-gradient(0deg,rgb(255 255 255/.035) 0 2px,transparent 2px 4px)}
+.secs i,#live.on{animation:blink 1.6s steps(2) infinite}
 /* site pages */
 .site header{padding-bottom:0}
 .site h1{font-family:Silkscreen,monospace;font-weight:400;letter-spacing:0;font-size:34px}

@@ -133,8 +133,9 @@ const FRESH=()=>({depth:0,n:0,best:0,bestN:0,log:[],cur:'',pool:[],asked:{},miss
 let user=null,S={},DD={},pack=null,mode='',done=false,left=SECS,armed=false,judged='';
 // endless: the prompt stays covered until the box is clicked, so nobody reads it with the clock stopped
 let veil=false,awayAt=0;
-// name of the admin whose typed answer is being entered right now
-let gift='';
+// name and role of whoever's typed answer is being entered right now
+let gift='',typed='',force=-1;
+const tell=(t,c)=>{if(typed&&!gift&&API.heard)API.heard({g:pack.id,m:mode,q:cur(),a:typed,t,c});typed=''};
 try{DD=JSON.parse(localStorage.getItem(KEY+'-daily'))||{}}catch(e){}
 function loadS(){S={};let o={};try{if(user)o=JSON.parse(localStorage.getItem(KEY+'-'+user.id))||{}}catch(e){}for(const p of PACKS)S[p.id]=Object.assign(FRESH(),o[p.id])}
 // drops saved prompts that are no longer in the data
@@ -157,9 +158,9 @@ const pi=q=>DATA[pack.id].p.findIndex(x=>x[0]===q);
 
 // ---------- screen ----------
 function stats(){
- const r=run(),daily=mode==='daily';$('worth').textContent=met(r.depth);$('hl').textContent=daily?'STOPS':'ANSWERS';$('cars').hidden=daily;$('cars').textContent=r.n;$('stops').hidden=!daily;
+ const r=run(),daily=mode==='daily';$('worth').textContent=met(r.depth);$('hl').textContent=daily?'QUESTIONS':'ANSWERS';$('cars').hidden=daily;$('cars').textContent=r.n;$('stops').hidden=!daily;
  if(daily){$('stops').innerHTML=Array.from({length:N},(_,i)=>r.t[i]>=0?`<i style="background:${T[r.t[i]].c}"></i>`:`<i class="${i<r.i?'no':''}"></i>`).join('');$('stops').setAttribute('aria-label',`${r.i} of ${N} done`)}
- $('hd').textContent=daily?'DAILY':'ENDLESS';$('hr').textContent=daily?r.over?'DONE':`${Math.min(N,r.i+(done?0:1))} OF ${N}`:user?'BEST '+met(r.best):'';
+ $('hd').textContent=daily?'DAILY':'ENDLESS';if(window.UI&&UI.boss)UI.boss(boss);$('hr').textContent=daily?r.over?'DONE':`${Math.min(N,r.i+(done?0:1))} OF ${N}`:user?'BEST '+met(r.best):'';
 }
 function logs(){const C=pack?run().log:[];$('log').replaceChildren(...(C.length?C.slice(-80).reverse().map(c=>{const li=document.createElement('li'),e=(t,v)=>Object.assign(document.createElement(t),{textContent:v});li.append(e('b',c.a),e('span',`${T[c.t].n}, ${met(T[c.t].v)}`),e('em',c.q));return li}):[Object.assign(document.createElement('li'),{textContent:pack?'Nothing yet.':'Pick a game first.'})]))}
 const panes=k=>{for(const p of['ask','dym','res','dp','locked'])$(p).hidden=p!==k};
@@ -191,14 +192,14 @@ function timeout(){
 }
 $('ask').onsubmit=e=>{
  e.preventDefault();const text=(gift&&e.gift||$('q').value).trim(),q=cur();if(done||!q||!text)return;if(mode==='daily'&&Date.now()>D().end)return;
- const s=S[pack.id],j=judge(pack.id,pi(q),text);
+ typed=text;const s=S[pack.id],j=judge(pack.id,pi(q),text);
  if(j.hit)return accept(j.hit,q);
  if(j.ask){const old=mode==='endless'&&s.asked[q]||[],o=j.ask.filter(x=>!old.includes(x[1]));if(!o.length)return nope(`You already used ${j.ask[0][1]} here.`);return gift?accept(o[0],q):ask(o,q)}
  if(j.many)return nope(`${j.many} answers match that. Type a bit more.`);
  if(j.real)return nope(`${j.real} does not fit this one.`);
  if(!gift)s.miss.push({a:text,q,d:Date.now()});lastTry={q:text.slice(0,120),ok:0};shout();s.miss=s.miss.slice(-200);save();nope('Not in the database. Try another.');
 };
-const nope=t=>{panes('ask');$('q').select();$('q').focus({preventScroll:true});beep([[200,.12]]);msg(t)};
+const nope=t=>{tell(-1);panes('ask');$('q').select();$('q').focus({preventScroll:true});beep([[200,.12]]);msg(t)};
 // "Do you mean" holds the clock for up to 6 seconds
 let hold=0;
 function ask(list,q){
@@ -208,19 +209,27 @@ function ask(list,q){
 }
 $('none').onclick=()=>{hold=0;if(!done&&cur())nope('Ok. Type it again.')};
 function accept(hit,q){
- hold=0;const s=S[pack.id],[t,name]=hit,old=mode==='endless'&&s.asked[q]||[];if(old.includes(name))return nope(`You already used ${name} here.`);
- if(mode==='endless')s.asked[q]=[...old,name].slice(-60);
+ hold=0;const s=S[pack.id],name=hit[1],t=force<0?hit[0]:force,old=mode==='endless'&&s.asked[q]||[];if(old.includes(name))return nope(`You already used ${name} here.`);
+ tell(t,name);if(mode==='endless')s.asked[q]=[...old,name].slice(-60);
  const r=run(),h=hints(q,name);r.log.push(gift?{a:name,q,t,by:gift}:{a:name,q,t});r.log=r.log.slice(-200);r.n++;r.depth+=T[t].v;if(gift){r.gift=(r.gift||0)+T[t].v;r.giftN=(r.giftN||0)+1}
- const own=r.depth-(r.gift||0);
+ if(force>=0){force=-1;r.edited=1}
+ const own=r.edited?0:r.depth-(r.gift||0);
  if(mode==='daily')dailyStep(t);else if(own>r.best){r.best=own;r.bestN=r.n-(r.giftN||0);sync()}
  save();burst(t);beep([[523,.08],[440,.08],[349,.12],...(t>3?[[262,.12],[523,.25]]:[])]);
- result(`${T[t].n}, ${met(T[t].v)}`,'Counted as: '+name,t?h[0]:'',t<5?h[1]:'Nothing sits deeper than that.',gift?gift+' (admin) typed that one. It stays off the leaderboard.':RARE[t]);
+ result(`${T[t].n}, ${met(T[t].v)}`,'Counted as: '+name,t?h[0]:'',t<5?h[1]:'Nothing sits deeper than that.',gift?gift+' typed that one. It stays off the leaderboard.':r.edited?RARE[t]+' Edited run, so no leaderboard.':RARE[t]);
 };
+// owner menu: changes the run on screen, which then stays off the leaderboard
+const boss={tiers:T.map(t=>`${t.n}, ${met(t.v)}`),score:'Depth (m)',
+ get:()=>pack&&run()?{round:mode==='daily'?Math.min(N,run().i+1):run().n,score:run().depth,time:Math.max(0,Math.ceil(mode==='daily'?run().end?(run().end-Date.now())/1000:SECS:left)),next:force,most:mode==='daily'?N:99999}:null,
+ set(v){const r=run();if(!r)return;force=v.next;if(v.score!==undefined){r.depth=v.score;r.edited=1}
+  if(v.time!==undefined&&cur()&&!done){if(mode==='daily')D().end=Date.now()+v.time*1000;else left=v.time;r.edited=1}
+  if(v.round!==undefined){r.edited=1;if(mode==='daily'){const d=D();d.i=v.round-1;d.t=Array.from({length:d.i},(_,i)=>d.t[i]??-1);d.over=false;d.end=0;save();dailyGo();return}r.n=v.round}
+  save();stats();shout()}};
 $('next').onclick=()=>mode==='daily'?dailyGo():advance(true);
 $('skip').onclick=()=>{if(!cur())return;if(mode!=='daily')return advance(true);dailyStep(-1);dailyGo()};
 $('dgo').onclick=dailyGo;
 $('dcopy').onclick=async()=>{const t=`Fathom ${pack.name} ${D().day}: ${met(D().depth)}, ${D().n}/${N}`;try{await navigator.clipboard.writeText(t);msg('Copied.')}catch(e){msg(t)}};
-$('reset').onclick=()=>{if(!armed){armed=true;$('reset').textContent='SURE? BACK TO 0 M';setTimeout(()=>{armed=false;$('reset').textContent='START OVER'},3500);return}armed=false;$('reset').textContent='START OVER';const s=S[pack.id];s.depth=s.n=s.gift=s.giftN=0;s.log=[];save();advance()};
+$('reset').onclick=()=>{if(!armed){armed=true;$('reset').textContent='SURE? BACK TO 0 M';setTimeout(()=>{armed=false;$('reset').textContent='START OVER'},3500);return}armed=false;$('reset').textContent='START OVER';const s=S[pack.id];s.depth=s.n=s.gift=s.giftN=s.edited=0;s.log=[];save();advance()};
 let last=performance.now();
 setInterval(()=>{
  const now=performance.now(),dt=Math.min(1,(now-last)/1000);last=now;if(!pack)return;
@@ -251,7 +260,7 @@ document.addEventListener('visibilitychange',()=>{const on=cur()&&!done&&!veil;i
  if(awayAt&&on&&mode==='endless'&&performance.now()-awayAt>2000){advance();msg('You left, so here is a new one.')}awayAt=0;shout()});
 $('q').addEventListener('input',()=>{if(API.typing&&!veil)API.typing($('q').value)});
 // an admin typed an answer for this player. A wrong one costs nothing and leaves their own text alone
-if(API.onType)API.onType((text,by)=>{if(done||veil||!cur()||!text)return;const mine=$('q').value;gift=by;try{$('ask').onsubmit({preventDefault(){},gift:text})}finally{gift=''}if(!done){$('q').value=mine;lastTry={q:text,ok:0,by};msg(by+' (admin) tried "'+text+'". Not accepted.');shout()}});
+if(API.onType)API.onType((text,by)=>{if(done||veil||!cur()||!text)return;const mine=$('q').value;gift=by;try{$('ask').onsubmit({preventDefault(){},gift:text})}finally{gift=''}if(!done){$('q').value=mine;lastTry={q:text,ok:0,by};msg(by+' tried "'+text+'". Not accepted.');shout()}});
 $('q').addEventListener('paste',e=>{e.preventDefault();msg('No pasting. Type it.')});$('q').addEventListener('drop',e=>e.preventDefault());
 addEventListener('hashchange',()=>route());
 // ---------- leaderboard ----------
@@ -260,7 +269,7 @@ function sync(){return syncing=syncing.then(async()=>{
  if(!user)return;const me=user;
  try{const all=await API.scores('fathom');for(const p of PACKS){const id=me.id+':'+p.id,s=S[p.id],d=DD[p.id],o=all.find(x=>x.id===id)||{},n={id,pack:p.id,name:me.name,best:Math.max(num(o.best),s.best),cars:s.best>num(o.best)?s.bestN:num(o.cars),day:o.day||'',dworth:num(o.dworth),dcars:num(o.dcars)};
   // a finished daily belongs to the first account that posts it
-  if(d&&d.over&&d.day>n.day&&(!d.by||d.by===me.id)){d.by=me.id;save();n.day=d.day;n.dworth=Math.max(0,d.depth-(d.gift||0));n.dcars=d.n-(d.giftN||0)}
+  if(d&&d.over&&!d.edited&&d.day>n.day&&(!d.by||d.by===me.id)){d.by=me.id;save();n.day=d.day;n.dworth=Math.max(0,d.depth-(d.gift||0));n.dcars=d.n-(d.giftN||0)}
   if((n.best||n.day)&&Object.keys(n).some(k=>n[k]!==o[k]))await API.postScore('fathom',n)}
  }catch(e){msg(/banned/.test(e.message)?e.message:'Could not post your score.')}
 })}

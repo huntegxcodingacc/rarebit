@@ -7,23 +7,24 @@
 <link rel="stylesheet" href="assets/ui.css">
 <style>.site .tab{min-width:0}
 .front{text-align:center;padding-top:2vh;margin-top:0}
-.site .front h1{font-size:clamp(58px,13vw,156px);line-height:1;--s:#8a3b5c}.front h1 b{font-weight:400;color:var(--amber)}
+.site .front h1{font-size:clamp(58px,13vw,156px);line-height:1;--s:#8a3b5c}.front h1 .g{color:var(--amber)}.front h1 span{display:inline-block;animation:bob 2.8s steps(6) infinite alternate;animation-delay:calc(var(--i)*-.4s)}
 .tag{font-size:28px;margin:30px 0 26px;text-shadow:2px 0 0 var(--ink),-2px 0 0 var(--ink),0 2px 0 var(--ink),0 -2px 0 var(--ink)}
 .big{font-size:40px;min-height:92px;padding:14px 56px 20px;box-shadow:0 -6px 0 var(--ink),0 6px 0 var(--ink),6px 0 0 var(--ink),-6px 0 0 var(--ink),inset 0 -9px 0 var(--b),inset 0 6px 0 #ffd98a}
 .big:active{box-shadow:0 -6px 0 var(--ink),0 6px 0 var(--ink),6px 0 0 var(--ink),-6px 0 0 var(--ink),inset 0 9px 0 var(--b)}
+.two{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:26px 34px}.pnl{--a:#8a2f52;--b:#5d1c39;box-shadow:0 -6px 0 var(--ink),0 6px 0 var(--ink),6px 0 0 var(--ink),-6px 0 0 var(--ink),inset 0 -9px 0 var(--b),inset 0 6px 0 #c65a80}.pnl.sm{--a:#1c5f63;--b:#123f44;font-size:20px;min-height:60px;padding:8px 24px 14px;box-shadow:0 -6px 0 var(--ink),0 6px 0 var(--ink),6px 0 0 var(--ink),-6px 0 0 var(--ink),inset 0 -7px 0 var(--b)}[data-rank=staff] .two{flex-direction:column}
 .big.long{font-size:28px;padding-inline:40px}
 .small{display:table;margin:24px auto 0;padding:8px 14px;color:#fff;background:rgb(18 16 31/.8);text-underline-offset:4px}
 @media(max-width:860px){.tag{font-size:24px;margin:22px 0 22px}.big{font-size:32px;padding-inline:36px}.big.long{font-size:20px;padding-inline:22px;line-height:1.25}}</style></head><body class="site">
 <canvas id="sky" aria-hidden="true"></canvas>
 <header>
- <nav class="l" aria-label="Site"><button class="btn ic" id="snd" aria-label="Sound"></button><a class="btn tab" href="games.html"><svg class="i" data-i="pad"></svg>GAMES</a><a class="btn tab" href="donate.html"><svg class="i" data-i="heart"></svg>DONATE</a></nav>
+ <nav class="l" aria-label="Site"><button class="btn ic" id="snd" aria-label="Sound"></button><a class="btn tab" href="games.html"><svg class="i" data-i="pad"></svg>GAMES</a><a class="btn tab" href="donate.html"><svg class="i" data-i="heart"></svg>DONATE</a><button class="btn tab" id="idea" type="button"><svg class="i" data-i="bulb"></svg><span>SUGGEST</span></button></nav>
  <div class="mid"></div>
  <div class="r"><button class="btn gold" id="who"><svg class="i" data-i="user"></svg>ACCOUNT</button></div>
 </header>
 <main class="page front">
- <h1><b>RARE</b>BIT</h1>
+ <h1 aria-label="Rarebit"><span aria-hidden="true" style="--i:0" class="g">R</span><span aria-hidden="true" style="--i:1" class="g">A</span><span aria-hidden="true" style="--i:2" class="g">R</span><span aria-hidden="true" style="--i:3" class="g">E</span><span aria-hidden="true" style="--i:4">B</span><span aria-hidden="true" style="--i:5">I</span><span aria-hidden="true" style="--i:6">T</span></h1>
  <p class="tag">Trivia where the obvious answer is the worst one.</p>
- <button class="btn gold big" id="go" hidden></button>
+ <div class="two"><button class="btn gold big" id="go" hidden></button><a class="btn big pnl" id="pnl" href="admin.html" hidden></a></div>
  <a class="small" id="guest" href="games.html" hidden>Play the dailies without an account</a>
 </main>
 <script src="assets/config.js"></script>
@@ -33,6 +34,7 @@
 <script src="assets/train.js"></script>
 <script>
 {
+const ib=document.getElementById("idea");if(API.ideas)ib.onclick=UI.suggest;else ib.hidden=true;
 const $=id=>document.getElementById(id),cv=$('sky'),cx=cv.getContext('2d');let W,H,px;
 const size=()=>{const b=cv.getBoundingClientRect();px=innerWidth<=860?2:Math.max(2,Math.round(b.height/270));W=cv.width=Math.ceil(b.width/px);H=cv.height=Math.ceil(b.height/px);SEA.reset();if(SEA.still)frame(0)};
 const go=()=>{addEventListener('resize',size);size();if(SEA.still)return;let p=0;const l=n=>{requestAnimationFrame(l);if(n-p<33)return;p=n;frame(n/1000)};requestAnimationFrame(l)};
@@ -41,10 +43,15 @@ const{CARS,ENG,CW,INK}=TRAIN,R=(c,x,y,w,h)=>{cx.fillStyle=c;cx.fillRect(x|0,y|0,
 function frame(t){
  const dt=Math.min(.1,t-last);last=t;const top=H*.7|0,deck=top-26;
  SEA.scene(cx,W,H,P,(H*.5-top)/SEA.K,t,-300,false);
+ // stars come out at the top of the sunset
+ for(let i=0;i<40;i++){const y=SEA.hash(i+7)*H*.24|0;if(Math.sin(t*1.8+i*2.3)>-.3){cx.globalAlpha=1-y/(H*.26);R(i%6?'#e8dcff':'#fff3c0',SEA.hash(i)*W,y,i%9?1:2,i%9?1:2)}}cx.globalAlpha=1;
+ {const s=(t%9)/.9;if(s<1&&!SEA.still){const x=W*(.1+SEA.hash(t/9|0)*.5)+s*110,y=8+s*40;for(let i=0;i<16;i++){cx.globalAlpha=(1-i/16)*.9;R('#fff3d0',x-i*2.6,y-i,2,1)}cx.globalAlpha=1}}
  // bridge
  for(let x=((W/2|0)%64)-64;x<W+64;x+=64){R(INK,x-4,deck,8,H);R('#6d4a38',x-3,deck,6,H-deck);R('#543628',x+1,deck,2,H-deck);for(let i=0;i<22;i++){R(INK,x+4+i,deck+6+(22-i),2,2);R(INK,x-6-i,deck+6+(22-i),2,2)}}
  cx.globalAlpha=.45;for(let x=((W/2|0)%64)-64;x<W+64;x+=64)R('#27688f',x-4,top+3,8,H);cx.globalAlpha=1;
  R(INK,0,deck-1,W,8);R('#8a5f45',0,deck,W,5);R('#a97b5a',0,deck,W,1);for(let x=0;x<W;x+=8)R('#543628',x,deck+1,1,4);R('#d5d8e4',0,deck-2,W,1);
+ // lamps and a string of lights along the rail
+ for(let x=((W/2|0)%64)-32;x<W+64;x+=64){R(INK,x-1,deck-30,3,29);R('#4a4658',x,deck-29,1,28);R(INK,x-4,deck-35,9,7);R('#ffe9a3',x-3,deck-34,7,5);cx.globalAlpha=.13+.03*Math.sin(t*3+x);for(let q=-12;q<=12;q+=2){const w=Math.sqrt(150-q*q)|0;R('#ffe9a3',x-w,deck-32+q,w*2,2)}cx.globalAlpha=1;for(let k=1;k<8;k++){const s=k/8,y=deck-28+Math.sin(s*Math.PI)*9;R(INK,x+k*8,y,1,2);R((k+(t*1.5|0))%3?['#ff8a6a','#8fdcea','#ffd873'][k%3]:'#fff8d8',x+k*8-1,y+2,3,3)}}
  // diving bells hang from the deck
  PACKS.forEach((p,i)=>{const x=W*(.14+i*.24)|0,y=top+8+(i%2)*14+Math.sin(t*.8+i*1.7)*3|0;R(INK,x-1,deck+6,2,y-deck);cx.drawImage(SEA.look(p).bell,x-22,y)});
  // train
@@ -53,7 +60,7 @@ function frame(t){
  if(!SEA.still&&Math.random()<dt*4)smoke.push({x:x+48,y:deck-44,l:2});smoke=smoke.filter(s=>(s.l-=dt)>0);
  for(const s of smoke){s.x-=8*dt;s.y-=12*dt;const z=3+(2-s.l)*5|0;R('#f3e6ee',s.x-z/2,s.y-z/2+1,z,Math.max(1,z-2));R('#f3e6ee',s.x-z/2+1,s.y-z/2,Math.max(1,z-2),z)}
 }
-UI.onUser(u=>{const b=$('go');b.hidden=false;b.textContent=u?"LET'S GO":'LOG IN / CREATE ACCOUNT';b.classList.toggle('long',!u);$('guest').hidden=!!u});
+UI.onUser(u=>{const b=$('go');b.hidden=false;b.textContent=!u?'LOG IN / CREATE ACCOUNT':UI.rank==='owner'?'PLAY':"LET'S GO";b.classList.toggle('long',!u);$('guest').hidden=!!u;$('pnl').hidden=!UI.rank;$('pnl').textContent=UI.rank==='owner'?'PANEL':'STAFF PANEL';$('pnl').classList.toggle('sm',UI.rank!=='owner')});
 $('go').onclick=()=>UI.user?location.href='games.html':UI.openLogin();
 go();
 }

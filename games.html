@@ -16,7 +16,7 @@
 @media(max-width:460px){.card{grid-template-columns:1fr}.card canvas{height:130px;min-height:0}}</style></head><body class="site">
 <canvas id="sky" aria-hidden="true"></canvas>
 <header>
- <nav class="l" aria-label="Site"><button class="btn ic" id="snd" aria-label="Sound"></button><a class="btn tab" href="games.html" aria-current="page"><svg class="i" data-i="pad"></svg>GAMES</a><a class="btn tab" href="donate.html"><svg class="i" data-i="heart"></svg>DONATE</a></nav>
+ <nav class="l" aria-label="Site"><button class="btn ic" id="snd" aria-label="Sound"></button><a class="btn tab" href="games.html" aria-current="page"><svg class="i" data-i="pad"></svg>GAMES</a><a class="btn tab" href="donate.html"><svg class="i" data-i="heart"></svg>DONATE</a><button class="btn tab" id="idea" type="button"><svg class="i" data-i="bulb"></svg><span>SUGGEST</span></button></nav>
  <div class="mid"><a class="home" href="index.html"><b>RARE</b>BIT</a></div>
  <div class="r"><button class="btn gold" id="who"><svg class="i" data-i="user"></svg>ACCOUNT</button></div>
 </header>
@@ -28,21 +28,23 @@
 <script src="assets/train.js"></script>
 <script>
 {
+const ib=document.getElementById("idea");if(API.ideas)ib.onclick=UI.suggest;else ib.hidden=true;
 const $=id=>document.getElementById(id),cv=$('sky'),cx=cv.getContext('2d');let W,H,px;
 const size=()=>{const b=cv.getBoundingClientRect();px=innerWidth<=860?2:Math.max(2,Math.round(b.height/270));W=cv.width=Math.ceil(b.width/px);H=cv.height=Math.ceil(b.height/px);SEA.reset();if(SEA.still)frame(0)};
 const go=()=>{addEventListener('resize',size);size();if(SEA.still)return;let p=0;const l=n=>{requestAnimationFrame(l);if(n-p<33)return;p=n;frame(n/1000)};requestAnimationFrame(l)};
-const frame=t=>SEA.scene(cx,W,H,PACKS[0],60,t,-200,false);
+const art=[];let fr=0;// the little pictures move too, a few frames a second, only while on screen
+const frame=t=>{SEA.scene(cx,W,H,PACKS[0],60,t,-200,false);if(++fr%3===0)for(const[c,f]of art){const b=c.getBoundingClientRect();if(b.bottom>0&&b.top<innerHeight)f(t)}};
 const{CARS,ENG,CW,INK}=TRAIN;
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},d=new Date(),today=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
 const desert=()=>SEA.mk(240,110,(r,x)=>{x.fillStyle=x.createPattern(SEA.dith(['#2f7f9e','#62a8ae','#a9c6a4','#f3c987','#f2a06a'],90),'repeat');x.fillRect(0,0,240,110);
  for(const[a,w,h]of[[14,44,30],[92,60,42],[180,50,26]])for(let y=0;y<h;y++){const s=y<h*.4?0:y<h*.6?4:8;r('#a65a4e',a-s,84-h+y,w+s*2,1);r('#8a453f',a+w*.6|0,84-h+y,w*.4+s|0,1)}
  r('#cf8f58',0,84,240,26);r('#e2ab70',0,84,240,1);r('#d5d8e4',0,91,240,1);r('#5a382c',0,92,240,3);for(let i=0;i<40;i++)r('#b87648',SEA.hash(i)*240|0,97+SEA.hash(i+50)*12|0,4,1);
- [5,3,4,1].forEach((k,i)=>x.drawImage(CARS[k][0],174-(i+1)*(CW+1),92-CARS[k][0].height));x.drawImage(ENG[0],174,92-ENG[0].height)});
+ const still=x.getImageData(0,0,240,110),f=t=>{x.putImageData(still,0,0);const q=(t*8|0)&1,o=Math.sin(t*.5)*10|0;[5,3,4,1].forEach((k,i)=>x.drawImage(CARS[k][q],168+o-(i+1)*(CW+1),92-CARS[k][0].height));x.drawImage(ENG[q],168+o,92-ENG[0].height);for(let i=0;i<5;i++){const s=(t*.5+i/5)%1,z=3+s*7|0;x.globalAlpha=1-s;r('#fffaf0',216+o-s*34-z/2,48-s*26,z,z)}x.globalAlpha=1};f(1);art.push([x.canvas,f])});
 function card(name,about,art,daily,endless,score){
  const c=document.createElement('section');c.className='card px';c.innerHTML='<div><h2></h2><p></p><div class="row"><a class="btn gold"></a><a class="btn">ENDLESS</a></div></div>';
  c.prepend(art);c.querySelector('h2').textContent=name;c.querySelector('p').textContent=about;const[a,b]=c.querySelectorAll('a');a.href=daily;b.href=endless;a.textContent=score||'DAILY';return c}
 const fd=read('fathom-daily')||{},ld=read('longhaul-game-daily');
-$('cards').append(...PACKS.map(p=>{const s=fd[p.id];return card(p.name,`${p.about} ${p.prompts} prompts.`,SEA.mk(120,110,(r,x)=>SEA.scene(x,120,110,p,420,2,60)),'fathom.html#'+p.id,'fathom.html#'+p.id+'-endless',s&&s.day===today&&s.over?'DONE: '+s.depth.toLocaleString('en-US')+' M':'')}),
+$('cards').append(...PACKS.map(p=>{const s=fd[p.id];return card(p.name,`${p.about} ${p.prompts} prompts.`,SEA.mk(120,110,(r,x)=>{const f=t=>SEA.scene(x,120,110,p,420+Math.sin(t*.4+p.id.length)*60,t,60);f(2);art.push([x.canvas,f])}),'fathom.html#'+p.id,'fathom.html#'+p.id+'-endless',s&&s.day===today&&s.over?'DONE: '+s.depth.toLocaleString('en-US')+' M':'')}),
  card('LONGHAUL','Trivia in reverse. You get the answer and write the question. Rare questions add better cars to your train.',desert(),'longhaul.html#daily','longhaul.html#endless',ld&&ld.day===today&&ld.over?'DONE: $'+ld.worth:''));
 $('cards').lastChild.classList.add('wide');
 go();

@@ -9,7 +9,8 @@ document.body.insertAdjacentHTML('beforeend',`<dialog id="pop" aria-labelledby="
  <label class="ck" id="agel" hidden><input id="age" type="checkbox"><span>I am 13 or older and I am ok with the <a href="privacy.html" target="_blank">privacy page</a></span></label>
  <p id="ge" role="alert"></p>
  <div class="row"><button class="btn gold" id="gb">LOG IN</button><button class="btn" type="button" id="gs">MAKE AN ACCOUNT</button></div><button class="lk" type="button" id="fg" hidden>Forgot password?</button></form></dialog>
-<dialog id="acct"><div class="dh"><h2 id="an"></h2><button type="button" class="btn ic x" aria-label="Close"></button></div><p id="ae"></p><p id="ab"></p><p id="bnd" hidden></p><a class="btn gold" id="adm" href="admin.html" hidden>ADMIN PANEL</a><p id="aerr" role="alert"></p><div class="row"><button class="btn grey" id="out">LOG OUT</button></div><button class="lk" type="button" id="del">Delete my account</button></dialog>
+<dialog id="acct"><div class="dh"><h2 id="an"></h2><button type="button" class="btn ic x" aria-label="Close"></button></div><p id="ae"></p><p id="ab"></p><p id="bnd" hidden></p><a class="btn gold" id="adm" href="admin.html" hidden></a><button class="btn" type="button" id="sgo" hidden>SUGGEST SOMETHING</button><p id="aerr" role="alert"></p><div class="row"><button class="btn grey" id="out">LOG OUT</button></div><button class="lk" type="button" id="del">Delete my account</button></dialog>
+<dialog id="sug" aria-labelledby="sgt"><form id="sgf"><div class="dh"><h2 id="sgt">Suggest something</h2><button type="button" class="btn ic x" aria-label="Close"></button></div><label>Topic<input id="sgh" minlength="3" maxlength="60" autocomplete="off" required></label><label>Your idea<textarea id="sgb" rows="5" minlength="10" maxlength="1000" required></textarea></label><p id="sge" role="status"></p><div class="row"><button class="btn gold" id="sgs">SEND IT</button></div></form><div id="sgm" hidden><h3>What you sent</h3><ul class="list cars" id="sgl"></ul></div></dialog>
 <dialog id="vfy" aria-labelledby="vt"><form id="vf"><div class="dh"><h2 id="vt">Check your email</h2><button type="button" class="btn ic x" aria-label="Close"></button></div><p>We sent a code to <b id="vm"></b>. Look in spam too.</p><label>Code<input id="vc" inputmode="numeric" autocomplete="one-time-code" maxlength="12" pattern="[0-9 ]{6,12}" title="The number from the email" required></label><p id="ve" role="alert"></p><div class="row"><button class="btn gold" id="vb">CONFIRM</button><button class="btn" type="button" id="vr">SEND AGAIN</button></div><button class="lk" type="button" id="vx">Wrong email?</button></form></dialog>
 <dialog id="npw"><form id="npf"><div class="dh"><h2>New password</h2><button type="button" class="btn ic x" aria-label="Close"></button></div><label>New password<input id="np" type="password" autocomplete="new-password" minlength="8" maxlength="200" required></label><p id="ne" role="alert"></p><div class="row"><button class="btn gold">SAVE IT</button></div></form></dialog>`);
 const IC={
@@ -25,6 +26,7 @@ const IC={
 const icon=k=>{const g=IC[k],w=g[0].length;return`<svg class="i" viewBox="0 ${(g.length-w)/2} ${w} ${w}" aria-hidden="true">${g.map((r,y)=>r.replace(/#+/g,(m,x)=>`<path d="M${x} ${y}h${m.length}v1h-${m.length}z"/>`).replace(/\./g,'')).join('')}</svg>`};
 IC.home=['.....##.....','....####....','...######...','..########..','.##########.','############','..########..','..###..###..','..###..###..','..###..###..'];
 IC.list=['##.#########','##.#########','............','............','##.#########','##.#########','............','............','##.#########','##.#########'];
+IC.bulb=['....####....','...#....#...','..#......#..','..#..##..#..','..#..##..#..','...#.##.#...','....####....','....####....','............','....####....','.....##.....'];
 IC.heart=['.###....###.','#####..#####','############','############','############','.##########.','..########..','...######...','....####....','.....##.....'];
 IC.pad=['............','..########..','.##########.','###.####.###','##...##.#.##','###.####.###','############','####....####','###......###','.#........#.'];
 document.querySelectorAll('svg[data-i]').forEach(e=>e.outerHTML=icon(e.dataset.i));
@@ -39,11 +41,12 @@ if($('snd'))$('snd').onclick=()=>{mute=!mute;try{localStorage.setItem('site-mute
 
 
 // ---------- account ----------
+const RANK=u=>u&&u.role?u.role==='owner'?'owner':'staff':'';
 let user=null,ready=false,signing=false,working=false,subs=[];
-const ui={icon,beep,summary:()=>'',beforeLogout(){},get user(){return user},get ready(){return ready},onUser(f){subs.push(f);if(ready)f(user)},openLogin};
+const ui={icon,beep,summary:()=>'',beforeLogout(){},get user(){return user},get ready(){return ready},get rank(){return RANK(user)},suggest,boss,onUser(f){subs.push(f);if(ready)f(user)},openLogin};
 function gateUI(){$('gt').textContent=signing?'Make an account':'Log in';$('gb').textContent=signing?'MAKE ACCOUNT':'LOG IN';$('gs').textContent=signing?'I HAVE ONE':'MAKE AN ACCOUNT';$('unl').hidden=!signing;$('un').required=$('age').required=signing;$('agel').hidden=!signing;$('fg').hidden=signing||!API.cloud;$('pw').autocomplete=signing?'new-password':'current-password';$('ge').textContent=''}
 function openLogin(){if(!$('pop').open){$('ge').textContent='';$('pop').showModal();$('em').focus()}}
-function setUser(u){user=u;ready=true;if(u&&$('pop').open)$('pop').close();$('pw').value='';const w=$('who');if(w){w.classList.toggle('gold',!u);w.classList.toggle('grey',!!u);w.title=u?'Logged in as '+u.name:'Log in'}subs.forEach(f=>f(u))}
+function setUser(u){user=u;ready=true;document.body.dataset.rank=RANK(u);if(u&&$('pop').open)$('pop').close();$('pw').value='';const w=$('who');if(w){w.classList.toggle('gold',!u);w.classList.toggle('grey',!!u);w.title=u?'Logged in as '+u.name:'Log in';let t=document.getElementById('rk');if(t)t.remove();if(RANK(u)&&document.body.classList.contains('site')){t=document.createElement('a');t.id='rk';t.className='btn rk';t.href='admin.html';t.textContent=RANK(u)==='owner'?'OWNER':'STAFF';t.title='Open the panel';w.before(t)}}bossOff();subs.forEach(f=>f(u))}
 $('gs').onclick=()=>{signing=!signing;gateUI();$('em').focus()};
 $('gate').onsubmit=async e=>{e.preventDefault();if(working)return;working=true;$('gb').disabled=$('gs').disabled=true;$('ge').textContent='One sec…';
  try{const f={email:$('em').value,name:$('un').value,password:$('pw').value},u=await(signing?API.signup(f):API.login(f));signing=false;gateUI();setUser(u)}catch(err){if(err.verify)askCode(err.verify,$('pw').value);else $('ge').textContent=err.message||'That did not work. Try again.'}
@@ -55,8 +58,28 @@ function askCode(mail,pass){vmail=mail;vpass=pass;$('vm').textContent=mail;$('vc
 $('vf').onsubmit=async e=>{e.preventDefault();if($('vb').disabled)return;$('vb').disabled=true;$('ve').textContent='One sec…';try{const u=await API.verify(vmail,$('vc').value,vpass);vpass='';signing=false;gateUI();$('vfy').close();setUser(u)}catch(x){$('ve').textContent=x.message}$('vb').disabled=false};
 $('vr').onclick=async()=>{vwait=Date.now()+60000;vtick();try{await API.resend(vmail);$('ve').textContent='Sent. Use the newest one.'}catch(x){$('ve').textContent=x.message}};
 $('vx').onclick=()=>{$('vfy').close();signing=true;gateUI();openLogin()};
-if($('who'))$('who').onclick=()=>{if(!user)return openLogin();$('an').textContent=user.name;$('ae').textContent=user.email;$('ab').textContent=ui.summary();$('adm').hidden=!user.role;$('bnd').hidden=!user.banned;$('bnd').textContent='You are banned from the leaderboard.'+(user.reason?' Reason: '+user.reason:'');$('aerr').textContent='';$('acct').showModal()};
+if($('who'))$('who').onclick=()=>{if(!user)return openLogin();$('an').textContent=user.name;$('ae').textContent=user.email;$('ab').textContent=ui.summary();$('adm').hidden=!user.role;$('adm').textContent=RANK(user)==='owner'?'OWNER PANEL':'STAFF PANEL';$('sgo').hidden=!API.ideas;$('bnd').hidden=!user.banned;$('bnd').textContent='You are banned from the leaderboard.'+(user.reason?' Reason: '+user.reason:'');$('aerr').textContent='';$('acct').showModal()};
 $('out').onclick=async()=>{ui.beforeLogout();try{await API.logout()}catch(e){}$('acct').close();setUser(null)};
+// ---------- suggestions ----------
+async function suggest(){if(!user)return openLogin();$('acct').close();$('sge').textContent='';if(!$('sug').open)$('sug').showModal();$('sgh').focus();mine()}
+async function mine(){try{const l=await API.ideas.mine();$('sgm').hidden=!l.length;$('sgl').replaceChildren(...l.map(x=>{const li=document.createElement('li'),e=(t,v)=>Object.assign(document.createElement(t),{textContent:v});li.append(e('b',x.topic),e('span',{new:'Waiting',accepted:'ACCEPTED',declined:'Declined'}[x.status]||''),e('em',x.body));return li}))}catch(e){}}
+$('sgo').onclick=suggest;
+$('sgf').onsubmit=async e=>{e.preventDefault();if($('sgs').disabled)return;$('sgs').disabled=true;$('sge').textContent='One sec…';try{await API.ideas.send($('sgh').value,$('sgb').value);$('sgf').reset();$('sge').textContent='Sent. You can see the answer down here later.';mine()}catch(x){$('sge').textContent=x.message}$('sgs').disabled=false};
+// ---------- owner menu inside the games ----------
+let bx=null,bg=null;
+function bossOff(){if(bx){bx.remove();bx=null}}
+function boss(g){
+ if(RANK(user)!=='owner')return bossOff();bg=g;
+ if(!bx){bx=document.createElement('details');bx.id='om';bx.className='px';bx.innerHTML='<summary>OWNER MENU</summary><form><label><span class="rn">Round</span><input name="round" inputmode="numeric"></label><label><span class="sn"></span><input name="score" inputmode="numeric"></label><label>Time left (sec)<input name="time" inputmode="numeric"></label><label>Next answer counts as<select name="next"></select></label><p role="status"></p><button class="btn gold">SET IT</button></form>';
+  try{bx.open=localStorage.getItem('owner-menu')!=='0'&&innerWidth>860}catch(e){}bx.ontoggle=()=>{try{localStorage.setItem('owner-menu',bx.open?'1':'0')}catch(e){}};
+  const f=bx.querySelector('form'),say=t=>bx.querySelector('p').textContent=t;f.next.append(new Option('Whatever it is worth',-1),...g.tiers.map((t,i)=>new Option(t,i)));bx.querySelector('.sn').textContent=g.score;
+  f.oninput=e=>{e.target.dataset.mine='1'};
+  f.onsubmit=e=>{e.preventDefault();const v={next:+f.next.value},now=bg.get();if(!now)return;for(const k of['round','score','time']){if(!f[k].dataset.mine)continue;const s=f[k].value.trim();if(!/^\d{1,8}$/.test(s))return say('Whole numbers only.');v[k]=+s}
+   if(v.round!==undefined&&(v.round>now.most||now.most===7&&v.round<1))return say(now.most===7?'Rounds go from 1 to 7.':'That round is too high.');if(v.score%5)return say('Scores go in steps of 5.');if(v.time>3600)return say('An hour is the most.');
+   for(const i of f.elements)delete i.dataset.mine;bg.set(v);say('Set. This run stays off the leaderboard.');boss(bg)};
+  setInterval(()=>{if(bx&&bx.isConnected&&bx.open)fill()},500);document.body.append(bx)}
+ fill()}
+function fill(){const v=bg.get(),f=bx.querySelector('form');if(!v)return;for(const k of['round','score','time','next'])if(!f[k].dataset.mine&&document.activeElement!==f[k])f[k].value=v[k];bx.querySelector('.rn').textContent=v.most===7?'Round (1 to 7)':'Answers so far'}
 let sure=false;const unsure=()=>{sure=false;$('del').textContent='Delete my account'};
 $('del').onclick=async()=>{if(!sure){sure=true;$('del').textContent='Really? This erases your scores for good. Click again.';setTimeout(unsure,6000);return}
  try{await API.remove(user);$('acct').close();setUser(null)}catch(e){$('aerr').textContent=e.message}unsure()};
@@ -73,6 +96,9 @@ if(ads.on&&!/(privacy|donate|admin|404)(\.html)?$/.test(location.pathname)){
   d.querySelector('button').onclick=()=>location.reload();
   if(ads.wall)d.addEventListener('cancel',e=>e.preventDefault());else{const b=document.createElement('button');b.className='btn';b.type='button';b.textContent='KEEP PLAYING';b.onclick=()=>d.close();d.querySelector('.row').append(b)}
   document.body.append(d);d.showModal();if(ads.wall)d.addEventListener('close',()=>d.showModal())},400)}
+// numbers jump when they change, and the mascot moves when it talks
+const seeing=(id,f)=>{const e=$(id);if(e){let was=e.textContent;new MutationObserver(()=>{if(e.textContent!==was){was=e.textContent;f(e)}}).observe(e,{childList:true,characterData:true,subtree:true})}},again=(e,c)=>{e.classList.remove(c);void e.offsetWidth;e.classList.add(c)};
+for(const k of['worth','cars'])seeing(k,e=>again(e,'hit'));seeing('msg',()=>$('face')&&again($('face'),'talk'));
 gateUI();
 // after the page's own script has registered itself
 setTimeout(()=>API.me().catch(()=>null).then(setUser));

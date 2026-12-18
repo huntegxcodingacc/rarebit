@@ -10,7 +10,7 @@
 .pay{display:grid;gap:18px;margin:24px 4px}.pay .btn{min-height:64px;font-size:22px}.don .fine{font-size:20px;margin:0;padding-top:14px;border-top:4px dotted var(--paper2)}</style></head><body class="site">
 <canvas id="sky" aria-hidden="true"></canvas>
 <header>
- <nav class="l" aria-label="Site"><button class="btn ic" id="snd" aria-label="Sound"></button><a class="btn tab" href="games.html"><svg class="i" data-i="pad"></svg>GAMES</a><a class="btn tab" href="donate.html" aria-current="page"><svg class="i" data-i="heart"></svg>DONATE</a></nav>
+ <nav class="l" aria-label="Site"><button class="btn ic" id="snd" aria-label="Sound"></button><a class="btn tab" href="games.html"><svg class="i" data-i="pad"></svg>GAMES</a><a class="btn tab" href="donate.html" aria-current="page"><svg class="i" data-i="heart"></svg>DONATE</a><button class="btn tab" id="idea" type="button"><svg class="i" data-i="bulb"></svg><span>SUGGEST</span></button></nav>
  <div class="mid"><a class="home" href="index.html"><b>RARE</b>BIT</a></div>
  <div class="r"><button class="btn gold" id="who"><svg class="i" data-i="user"></svg>ACCOUNT</button></div>
 </header>
@@ -26,6 +26,7 @@
 <script src="assets/sea.js"></script>
 <script>
 {
+const ib=document.getElementById("idea");if(API.ideas)ib.onclick=UI.suggest;else ib.hidden=true;
 const $=id=>document.getElementById(id),cv=$('sky'),cx=cv.getContext('2d');let W,H,px;
 const size=()=>{const b=cv.getBoundingClientRect();px=innerWidth<=860?2:Math.max(2,Math.round(b.height/270));W=cv.width=Math.ceil(b.width/px);H=cv.height=Math.ceil(b.height/px);SEA.reset();if(SEA.still)frame(0)};
 const go=()=>{addEventListener('resize',size);size();if(SEA.still)return;let p=0;const l=n=>{requestAnimationFrame(l);if(n-p<33)return;p=n;frame(n/1000)};requestAnimationFrame(l)};
