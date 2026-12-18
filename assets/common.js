@@ -4,6 +4,7 @@ window.UI=(()=>{
 const $=id=>document.getElementById(id);
 document.body.insertAdjacentHTML('beforeend',`<dialog id="pop" aria-labelledby="gt"><form id="gate"><div class="dh"><h2 id="gt">Log in</h2><button type="button" class="btn ic x" aria-label="Close"></button></div>
  <label>Email<input id="em" type="email" autocomplete="email" maxlength="200" required></label>
+ <p id="scn" hidden>Do not put your school email unless you are certain you can receive codes.</p>
  <label id="unl" hidden>Username (shows on the leaderboard)<input id="un" autocomplete="nickname" maxlength="24"></label>
  <label>Password<input id="pw" type="password" autocomplete="current-password" minlength="8" maxlength="200" required></label>
  <label class="ck" id="agel" hidden><input id="age" type="checkbox"><span>I am 13 or older and I agree to the <a href="rules.html" target="_blank">rules</a>, the <a href="terms.html" target="_blank">terms</a> and the <a href="privacy.html" target="_blank">privacy policy</a></span></label>
@@ -53,7 +54,7 @@ if($('snd'))$('snd').onclick=()=>{mute=!mute;try{localStorage.setItem('site-mute
 const RANK=u=>u&&u.role?u.role==='owner'?'owner':'staff':'';
 let user=null,ready=false,signing=false,working=false,subs=[];
 const ui={icon,beep,summary:()=>'',beforeLogout(){},get user(){return user},get ready(){return ready},get rank(){return RANK(user)},busy:()=>false,game:()=>'',info:{},onInfo(f){infoF.push(f);f(ui.info)},loadInfo:()=>loadInfo(),notes,suggest,boss,onUser(f){subs.push(f);if(ready)f(user)},openLogin};
-function gateUI(){$('gt').textContent=signing?'Make an account':'Log in';$('gb').textContent=signing?'MAKE ACCOUNT':'LOG IN';$('gs').textContent=signing?'I HAVE ONE':'MAKE AN ACCOUNT';$('unl').hidden=!signing;$('un').required=$('age').required=signing;$('agel').hidden=!signing;$('fg').hidden=signing||!API.cloud;$('pw').autocomplete=signing?'new-password':'current-password';$('ge').textContent=''}
+function gateUI(){$('gt').textContent=signing?'Make an account':'Log in';$('gb').textContent=signing?'MAKE ACCOUNT':'LOG IN';$('gs').textContent=signing?'I HAVE ONE':'MAKE AN ACCOUNT';$('unl').hidden=$('scn').hidden=!signing;signing?$('em').setAttribute('aria-describedby','scn'):$('em').removeAttribute('aria-describedby');$('un').required=$('age').required=signing;$('agel').hidden=!signing;$('fg').hidden=signing||!API.cloud;$('pw').autocomplete=signing?'new-password':'current-password';$('ge').textContent=''}
 function openLogin(){if(!$('pop').open){$('ge').textContent='';$('pop').showModal();$('em').focus()}}
 function setUser(u){user=u;ready=true;banNote();document.body.dataset.rank=RANK(u);if(u&&$('pop').open)$('pop').close();$('pw').value='';const w=$('who');if(w){w.classList.toggle('gold',!u);w.classList.toggle('grey',!!u);w.title=u?'Logged in as '+u.name:'Log in';let t=document.getElementById('rk');if(t)t.remove();if(RANK(u)&&document.body.classList.contains('site')){t=document.createElement('a');t.id='rk';t.className='btn rk';t.href='admin.html';t.textContent=RANK(u)==='owner'?'OWNER':'STAFF';t.title='Open the panel';w.before(t)}}bossOff();subs.forEach(f=>f(u))}
 $('gs').onclick=()=>{signing=!signing;gateUI();$('em').focus()};
@@ -142,7 +143,7 @@ function notes(){if($('acct').open)$('acct').close();$('pnl2').replaceChildren(.
  if(!$('pn').open)$('pn').showModal();$('pn').scrollTop=0;if(NL[0])try{localStorage.setItem('notes-seen',NL[0].id)}catch(e){}}
 $('pgo').onclick=notes;$('pno').onclick=()=>$('pn').close();$('pgo').hidden=!NL.length;
 // ---------- version check: an old page has to reload, but never in the middle of a question ----------
-const VERSION='7a52553254';
+const VERSION='6173a916b7';
 const free=()=>{try{return!ui.busy()}catch(e){return true}},quietNow=()=>free()&&!document.querySelector('dialog[open]');
 
 async function check(){if(stale||!VERSION||!/^http/.test(location.protocol))return;try{const r=await fetch('assets/version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;

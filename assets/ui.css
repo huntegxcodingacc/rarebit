@@ -92,6 +92,7 @@ textarea{width:100%;border:0;background:#fffaf0;color:var(--text);padding:8px 12
 .er{min-height:26px;color:var(--red)}.lg3{font-size:19px;text-align:center;margin:16px 0 0}#bai{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 16px;margin:0 0 18px;background:#0a0912;color:#fdf3d8;padding:12px 14px;box-shadow:inset 0 0 0 3px #2d3050}#bai dt{font:400 15px/1.6 Silkscreen,monospace;color:var(--amber)}#bai dd{margin:0;overflow-wrap:anywhere}#baq{white-space:pre-wrap;overflow-wrap:anywhere}#bat{color:var(--red)}.lock::backdrop{background:rgb(18 16 31/.9)}
 .ft{position:relative;z-index:1;width:max-content;max-width:calc(100% - 36px);margin:0 auto 22px;padding:6px 14px;background:rgb(18 16 31/.85);font-size:20px;display:flex;flex-wrap:wrap;justify-content:center;gap:4px 20px}.ft a{color:#fff;text-underline-offset:4px;padding:4px 0}
 #bnr{position:relative;z-index:2;margin:0 auto 14px;width:max-content;max-width:calc(100% - 36px);background:var(--gold);color:var(--ink);padding:8px 18px;box-shadow:0 0 0 4px var(--ink);text-align:center;overflow-wrap:anywhere}#nop,#clp{white-space:pre-wrap;overflow-wrap:anywhere}
+#scn{font-size:20px;line-height:1.25;color:var(--red);margin:-6px 0 14px}
 /* motion and small detail. All of it is off when the device asks for less motion */
 .btn{transition:transform .08s steps(2)}.btn:hover{transform:translateY(-2px)}.btn:active{transform:translateY(3px)}.btn:disabled{transform:none}
 @keyframes bob{from{transform:translateY(-4px)}to{transform:translateY(5px)}}
