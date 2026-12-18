@@ -33,6 +33,15 @@ if(!CLOUD)return local;
 
 // ---------- Supabase ----------
 const FATHOM=['general','pokemon','anime','games'];
+// streaming: only while someone on staff is watching, so it costs nothing the rest of the time
+let air=null,airAt=0,eyes=0,typedT=0,typedV='',onType=null;
+const PRIV={config:{private:true,broadcast:{self:false}}};
+async function tuneIn(){if(air||!me||performance.now()-airAt<0)return;const id=me.id,a=air={};try{const c=await client;await c.realtime.setAuth();if(air!==a)return;
+ const drop=()=>{if(air!==a)return;air=null;airAt=performance.now()+60000;c.removeChannel(a.play);c.removeChannel(a.eye)},st=s=>{if(s==='CHANNEL_ERROR'||s==='TIMED_OUT')drop()};
+ a.play=c.channel('play:'+id,PRIV).on('broadcast',{event:'type'},({payload})=>{if(onType&&payload)onType(String(payload.text||'').slice(0,120),String(payload.by||'Admin').slice(0,24))}).subscribe(st);
+ a.eye=c.channel('eye:'+id,PRIV).on('broadcast',{event:'hi'},({payload})=>{const was=eyes>performance.now();eyes=performance.now()+7000;send('echo',{t:payload&&payload.t});if(!was&&fresh)send('game',fresh())}).subscribe(st)}catch(e){if(air===a){air=null;airAt=performance.now()+60000}}}
+function tuneOut(){const a=air;air=null;airAt=0;eyes=0;if(a&&a.play)client.then(c=>{c.removeChannel(a.play);if(a.eye)c.removeChannel(a.eye)})}
+function send(event,payload){if(air&&air.play&&air.play.state==='joined')air.play.send({type:'broadcast',event,payload})}
 let beat=null,liveT=0,liveAt=-1e4,fresh=null;
 let me=null,timer=0,recover=null,recovering=false;
 const client=new Promise((ok,no)=>{const s=document.createElement('script');s.src='assets/supabase.js';s.onerror=()=>no(Error('Could not load the login. Refresh to try again.'));
@@ -41,6 +50,9 @@ client.catch(()=>{});
 const say=e=>{const m=e.message||'',c=e.code||'';
  if(c==='invalid_credentials'||/invalid login/i.test(m))return'Wrong email or password.';
  if(c==='email_not_confirmed'||/not confirmed/i.test(m))return'Confirm your email first. Check your inbox and spam.';
+ if(c==='otp_expired'||/token has expired|invalid token/i.test(m))return'Wrong or expired code. Check it, or send a new one.';
+ if(c==='email_address_invalid')return'That email does not look real.';
+ if(c==='email_address_not_authorized'||/sending .*email/i.test(m))return'Could not send the email right now. Try again later.';
  if(c==='user_already_exists'||c==='email_exists'||/already registered/i.test(m))return'That email already has an account. Log in instead.';
  if(c==='weak_password')return'That password is too weak. Try a longer one.';
  if(c==='same_password')return'That is already your password.';
@@ -49,6 +61,7 @@ const say=e=>{const m=e.message||'',c=e.code||'';
  if(/saving new user/i.test(m))return'That username is taken.';
  if(/fetch|network/i.test(m))return'Could not reach the server. Check your internet.';
  return m||'That did not work. Try again.'};
+const unproven=email=>Object.assign(Error('Confirm your email first.'),{verify:email});
 const rpc=async(f,a)=>{const{data,error}=await(await client).rpc(f,a);if(error)throw Error(say(error));return data};
 const keys=id=>({longhaul:'longhaul-game-'+id,fathom:'fathom-'+id});
 // two copies of the same run: keep the one with more answers, and the better record
@@ -67,22 +80,34 @@ async function enter(u){let s=null;try{s=await rpc('my_status')}catch(e){}s=s||{
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')},home=()=>new URL('index.html',location.href).href.split('#')[0];
 const api={
  cloud:true,
- async signup(f){f=clean(f);check(f);if(!await rpc('name_free',{p_name:f.name}))throw Error('That username is taken.');
+ async signup(f){f=clean(f);check(f);if(!await rpc('name_free',{p_name:f.name}))throw Error('That username is taken. If it is yours, log in instead.');
   const{data,error}=await(await client).auth.signUp({email:f.email,password:f.password,options:{data:{name:f.name},emailRedirectTo:home()}});if(error)throw Error(say(error));
-  if(!data.session)throw Error('Almost done. Check your email for a link, then log in.');return enter(data.user)},
- async login(f){f=clean(f);const{data,error}=await(await client).auth.signInWithPassword({email:f.email,password:f.password});if(error)throw Error(say(error));return enter(data.user)},
- async logout(){await flush();me=null;await(await client).auth.signOut({scope:'local'})},
+  if(data.session)return enter(data.user);
+  if(data.user&&data.user.identities&&!data.user.identities.length)throw Error('That email already has an account. Log in instead.');
+  throw unproven(f.email)},
+ // the code from the email. The password is set again here, so whoever owns the inbox owns the account
+ async verify(email,code,password){const c=await client,{data,error}=await c.auth.verifyOtp({email,token:code.replace(/\D/g,''),type:'email'});if(error)throw Error(say(error));if(password)try{await c.auth.updateUser({password})}catch(e){}return enter(data.user)},
+ async resend(email){const{error}=await(await client).auth.resend({type:'signup',email});if(error)throw Error(say(error))},
+ async login(f){f=clean(f);const{data,error}=await(await client).auth.signInWithPassword({email:f.email,password:f.password});if(error&&(error.code==='email_not_confirmed'||/not confirmed/i.test(error.message))){await api.resend(f.email).catch(()=>{});throw unproven(f.email)}if(error)throw Error(say(error));return enter(data.user)},
+ async logout(){tuneOut();await flush();me=null;await(await client).auth.signOut({scope:'local'})},
  async me(){const{data}=await(await client).auth.getSession();return data.session?enter(data.session.user):null},
- async remove(u){await rpc('delete_account');clearTimeout(timer);me=null;const k=keys(u.id);[k.longhaul,k.fathom,'save-stamp-'+u.id,'save-dirty-'+u.id].forEach(drop);await(await client).auth.signOut({scope:'local'})},
+ async remove(u){tuneOut();await rpc('delete_account');clearTimeout(timer);me=null;const k=keys(u.id);[k.longhaul,k.fathom,'save-stamp-'+u.id,'save-dirty-'+u.id].forEach(drop);await(await client).auth.signOut({scope:'local'})},
  async forgot(email){const{error}=await(await client).auth.resetPasswordForEmail(email.trim().toLowerCase(),{redirectTo:home()});if(error)throw Error(say(error))},
  async newPassword(password){if(password.length<8)throw Error('Password needs at least 8 characters.');const{error}=await(await client).auth.updateUser({password});if(error)throw Error(say(error))},
  onRecover(f){recover=f;if(recovering)f()},
  async scores(game){const r=await rpc('leaderboard',{p_games:game==='fathom'?FATHOM:[game],p_day:today()});return r.map(x=>({id:game==='fathom'?x.user_id+':'+x.game:x.user_id,pack:x.game,name:x.name,best:x.best,cars:x.cars,day:x.day||'',dworth:x.dworth,dcars:x.dcars}))},
  async postScore(game,r){await rpc('post_score',{p_game:game==='fathom'?r.pack:game,p_best:r.best,p_answers:r.cars,p_day:r.day||null,p_score:r.dworth,p_count:r.dcars})},
  // what is on screen right now, for staff watching. At most one a second, and a ping so they show as online
- live(d,f){if(f)fresh=f;beat=d;if(!me||liveT)return;const go=()=>{liveT=0;if(!me||!beat||document.hidden)return;const x=beat,w=performance.now();rpc('put_live',{p_data:x}).catch(()=>{});liveAt=w};liveT=setTimeout(go,Math.max(60,1000-(performance.now()-liveAt)))},
+ onType(f){onType=f},
+ typing(v){if(eyes<performance.now())return;typedV=String(v).slice(0,120);if(!typedT)typedT=setTimeout(()=>{typedT=0;send('box',{v:typedV})},70)},
+ live(d,f){if(f)fresh=f;tuneIn();if(eyes>performance.now())send('game',d);beat=d;if(!me||liveT)return;const go=()=>{liveT=0;if(!me||!beat||document.hidden)return;const x=beat,w=performance.now();rpc('put_live',{p_data:x}).catch(()=>{});liveAt=w};liveT=setTimeout(go,Math.max(60,1000-(performance.now()-liveAt)))},
  // staff tools. The database checks the role on every one of these
- staff:{players:(q,show,skip)=>rpc('admin_players',{p_search:q,p_show:show,p_skip:skip}),player:id=>rpc('admin_player',{p_id:id}),ban:(id,on,why)=>rpc('admin_ban',{p_id:id,p_on:on,p_reason:why}),rename:(id,name)=>rpc('admin_rename',{p_id:id,p_name:name}),clear:(id,game)=>rpc('admin_clear',{p_id:id,p_game:game}),role:(id,role)=>rpc('admin_role',{p_id:id,p_role:role}),log:()=>rpc('admin_log'),live:()=>rpc('admin_live'),watch:id=>rpc('admin_watch',{p_id:id}),unflag:id=>rpc('admin_unflag',{p_id:id}),joined:(id,at)=>rpc('owner_joined',{p_id:id,p_at:at}),best:(id,g,n,a)=>rpc('owner_best',{p_id:id,p_game:g,p_best:n,p_answers:a}),daily:(id,g,d,n,a)=>rpc('owner_daily',{p_id:id,p_game:g,p_day:d,p_score:n,p_answers:a}),
+ staff:{players:(q,show,skip)=>rpc('admin_players',{p_search:q,p_show:show,p_skip:skip}),player:id=>rpc('admin_player',{p_id:id}),ban:(id,on,why)=>rpc('admin_ban',{p_id:id,p_on:on,p_reason:why}),rename:(id,name)=>rpc('admin_rename',{p_id:id,p_name:name}),clear:(id,game)=>rpc('admin_clear',{p_id:id,p_game:game}),role:(id,role)=>rpc('admin_role',{p_id:id,p_role:role}),log:()=>rpc('admin_log'),live:()=>rpc('admin_live'),watch:id=>rpc('admin_watch',{p_id:id}),unflag:id=>rpc('admin_unflag',{p_id:id}),type:(id,text)=>rpc('admin_type',{p_id:id,p_text:text}),
+  // listens to one player. got(kind, data): game, box or lag in seconds. Returns a function that stops it
+  tune(id,got){let off=false,play,eye,tick;client.then(async c=>{await c.realtime.setAuth();if(off)return;const hi=()=>{if(eye.state==='joined'&&!document.hidden)eye.send({type:'broadcast',event:'hi',payload:{t:Date.now()}})};
+   play=c.channel('play:'+id,PRIV).on('broadcast',{event:'game'},m=>got('game',m.payload)).on('broadcast',{event:'box'},m=>got('box',m.payload)).on('broadcast',{event:'echo'},m=>{const t=m.payload&&+m.payload.t;if(t)got('lag',(Date.now()-t)/2000)}).subscribe(s=>{if(s==='SUBSCRIBED'&&eye)hi()});
+   eye=c.channel('eye:'+id,PRIV).subscribe(s=>{if(s==='SUBSCRIBED')hi()});tick=setInterval(hi,3000)}).catch(()=>{});
+   return()=>{off=true;clearInterval(tick);client.then(c=>{if(play)c.removeChannel(play);if(eye)c.removeChannel(eye)})}},joined:(id,at)=>rpc('owner_joined',{p_id:id,p_at:at}),best:(id,g,n,a)=>rpc('owner_best',{p_id:id,p_game:g,p_best:n,p_answers:a}),daily:(id,g,d,n,a)=>rpc('owner_daily',{p_id:id,p_game:g,p_day:d,p_score:n,p_answers:a}),
   // email and password go through a server function, the browser is not allowed to
   async account(id,what){const{error}=await(await client).functions.invoke('account',{body:{id,...what}});if(error){let m='';try{m=(await error.context.json()).error}catch(e){}throw Error(m||'Could not change the login. Try again.')}}},
  // called after every change; sends a few seconds later so a fast run is one upload

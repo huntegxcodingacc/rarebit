@@ -110,6 +110,10 @@ revoke all on public.profiles, public.bests, public.dailies, public.saves, publi
 create or replace function public.new_user() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
+  -- someone who never confirmed their email does not get to sit on a username for more than a day
+  update public.profiles p set name = 'unverified-' || left(p.id::text, 8)
+  where lower(p.name) = lower(btrim(new.raw_user_meta_data->>'name'))
+    and exists (select 1 from auth.users u where u.id = p.id and u.email_confirmed_at is null and u.created_at < now() - interval '1 day');
   insert into public.profiles (id, name)
   values (new.id, left(btrim(regexp_replace(coalesce(new.raw_user_meta_data->>'name', ''), '\s+', ' ', 'g')), 24));
   return new;
@@ -119,7 +123,8 @@ create trigger on_new_user after insert on auth.users for each row execute funct
 
 create or replace function public.name_free(p_name text) returns boolean
 language sql stable security definer set search_path = '' as $$
-  select not exists (select 1 from public.profiles where lower(name) = lower(btrim(p_name)));
+  select not exists (select 1 from public.profiles p join auth.users u on u.id = p.id where lower(p.name) = lower(btrim(p_name))
+    and (u.email_confirmed_at is not null or u.created_at > now() - interval '1 day'));
 $$;
 
 create or replace function public.my_name() returns text
@@ -404,6 +409,36 @@ begin
   insert into public.mod_log (actor, target, action, detail) values (auth.uid(), p_id, 'cleared flags', '');
 end $$;
 
+-- ---------- live view ----------
+-- Two locked channels per player. play:<id> carries their game to staff. eye:<id> is staff saying they are watching.
+create or replace function public.live_ok(p_topic text, p_send boolean) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select auth.uid() is not null and case
+    when p_topic = 'play:' || auth.uid() then true
+    when p_topic = 'eye:' || auth.uid() then not p_send or public.staff_rank(auth.uid()) > 0
+    when p_topic ~ '^play:[0-9a-f-]{36}$' then not p_send and public.staff_rank(auth.uid()) > 0
+    when p_topic ~ '^eye:[0-9a-f-]{36}$' then public.staff_rank(auth.uid()) > 0
+    else false end;
+$$;
+drop policy if exists "rarebit live read" on realtime.messages;
+create policy "rarebit live read" on realtime.messages for select to authenticated
+  using (realtime.messages.extension = 'broadcast' and (select public.live_ok((select realtime.topic()), false)));
+drop policy if exists "rarebit live send" on realtime.messages;
+create policy "rarebit live send" on realtime.messages for insert to authenticated
+  with check (realtime.messages.extension = 'broadcast' and (select public.live_ok((select realtime.topic()), true)));
+
+-- types an answer into a player's game. Their game shows who did it and keeps it off the leaderboard
+create or replace function public.admin_type(p_id uuid, p_text text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare t text := left(btrim(regexp_replace(coalesce(p_text, ''), '\s+', ' ', 'g')), 120);
+begin
+  if not (p_id = auth.uid() and public.staff_rank(p_id) = 2) then perform public.must_outrank(p_id); end if;
+  if t = '' then raise exception 'Type something first.'; end if;
+  if not exists (select 1 from public.lives where user_id = p_id and at > now() - interval '45 seconds') then raise exception 'They are not playing right now.'; end if;
+  perform realtime.send(jsonb_build_object('text', t, 'by', (select name from public.profiles where id = auth.uid())), 'type', 'play:' || p_id, true);
+  insert into public.mod_log (actor, target, action, detail) values (auth.uid(), p_id, 'typed for', t);
+end $$;
+
 -- ---------- owner edits. Own account, admins and players, never another owner ----------
 create or replace function public.owner_over(p_id uuid) returns void
 language plpgsql stable security definer set search_path = '' as $$
@@ -492,12 +527,12 @@ revoke execute on function public.new_user(), public.name_free(text), public.my_
   public.staff_rank(uuid), public.must_outrank(uuid), public.my_status(), public.admin_players(text, text, int), public.admin_player(uuid), public.admin_ban(uuid, boolean, text),
   public.admin_rename(uuid, text), public.admin_clear(uuid, text), public.admin_role(uuid, text), public.admin_log(),
   public.put_live(jsonb), public.admin_live(), public.admin_watch(uuid), public.miss_report(int),
-  public.note_flag(uuid, text, text, text), public.owner_over(uuid), public.admin_unflag(uuid), public.owner_joined(uuid, timestamptz), public.owner_best(uuid, text, int, int),
+  public.note_flag(uuid, text, text, text), public.owner_over(uuid), public.live_ok(text, boolean), public.admin_type(uuid, text), public.admin_unflag(uuid), public.owner_joined(uuid, timestamptz), public.owner_best(uuid, text, int, int),
   public.owner_daily(uuid, text, date, int, int), public.owner_login_check(uuid), public.owner_login_done(uuid, text) from public, anon, authenticated;
 grant execute on function public.name_free(text), public.leaderboard(text[], date) to anon, authenticated;
 grant execute on function public.my_name(), public.post_score(text, int, int, date, int, int), public.load_save(), public.put_save(jsonb), public.delete_account() to authenticated;
 grant execute on function public.my_status(), public.admin_players(text, text, int), public.admin_player(uuid), public.admin_ban(uuid, boolean, text),
   public.admin_rename(uuid, text), public.admin_clear(uuid, text), public.admin_role(uuid, text), public.admin_log(),
-  public.put_live(jsonb), public.admin_live(), public.admin_watch(uuid),
+  public.put_live(jsonb), public.admin_live(), public.admin_watch(uuid), public.live_ok(text, boolean), public.admin_type(uuid, text),
   public.admin_unflag(uuid), public.owner_joined(uuid, timestamptz), public.owner_best(uuid, text, int, int),
   public.owner_daily(uuid, text, date, int, int), public.owner_login_check(uuid), public.owner_login_done(uuid, text) to authenticated;

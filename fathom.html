@@ -133,6 +133,8 @@ const FRESH=()=>({depth:0,n:0,best:0,bestN:0,log:[],cur:'',pool:[],asked:{},miss
 let user=null,S={},DD={},pack=null,mode='',done=false,left=SECS,armed=false,judged='';
 // endless: the prompt stays covered until the box is clicked, so nobody reads it with the clock stopped
 let veil=false,awayAt=0;
+// name of the admin whose typed answer is being entered right now
+let gift='';
 try{DD=JSON.parse(localStorage.getItem(KEY+'-daily'))||{}}catch(e){}
 function loadS(){S={};let o={};try{if(user)o=JSON.parse(localStorage.getItem(KEY+'-'+user.id))||{}}catch(e){}for(const p of PACKS)S[p.id]=Object.assign(FRESH(),o[p.id])}
 // drops saved prompts that are no longer in the data
@@ -163,7 +165,7 @@ function logs(){const C=pack?run().log:[];$('log').replaceChildren(...(C.length?
 const panes=k=>{for(const p of['ask','dym','res','dp','locked'])$(p).hidden=p!==k};
 // the picture staff see when they watch
 let lastTry=null;
-const shot=()=>{const r=pack&&run()||{},c=pack&&cur();return{g:pack?pack.id:'',m:mode,q:veil?'':c||'',st:done?'res':c&&!veil?'ask':'idle',away:mode==='daily'?r.away||0:0,left:Math.max(0,Math.round(mode==='daily'&&r.end?(r.end-Date.now())/1000:left)),of:SECS,s:r.depth||0,n:r.n||0,i:mode==='daily'?r.i||0:0,log:(r.log||[]).slice(-5).reverse().map(x=>({a:x.a,q:x.q,t:x.t})),last:lastTry}};
+const shot=()=>{const r=pack&&run()||{},c=pack&&cur();return{g:pack?pack.id:'',m:mode,q:veil?'':c||'',st:done?'res':c&&!veil?'ask':'idle',away:mode==='daily'?r.away||0:0,left:Math.max(0,+(mode==='daily'&&r.end?(r.end-Date.now())/1000:left).toFixed(1)),of:SECS,s:r.depth||0,n:r.n||0,i:mode==='daily'?r.i||0:0,log:(r.log||[]).slice(-5).reverse().map(x=>({a:x.a,q:x.q,t:x.t,by:x.by})),last:lastTry}};
 const shout=()=>{if(API.live&&user&&pack)API.live(shot(),shot)};
 function clock(s){const on=!!cur()&&!done;$('clock').hidden=!on;if(!on)return;$('bar').style.width=Math.max(0,s/SECS*100)+'%';const n=Math.max(0,Math.ceil(s));if($('secs').textContent!==''+n)$('secs').textContent=n;$('tick').classList.toggle('low',n<=5)}
 function show(){done=false;hold=0;panes('ask');veil=mode==='endless'&&document.activeElement!==$('q');$('ans').textContent=veil?'? ? ?':cur();$('q').value='';left=SECS;clock(mode==='daily'?(D().end-Date.now())/1000:SECS);$('skip').textContent=mode==='daily'?'PASS':'SKIP';stats();lastTry=null;shout()}
@@ -188,13 +190,13 @@ function timeout(){
  save();beep([[220,.15],[165,.3]],'sawtooth');result('Out of air',lost?`You floated up ${met(lost)}.`:'No depth for that one.',h[0],h[1],'Too slow.');
 }
 $('ask').onsubmit=e=>{
- e.preventDefault();const text=$('q').value.trim(),q=cur();if(done||!q||!text)return;if(mode==='daily'&&Date.now()>D().end)return;
+ e.preventDefault();const text=(gift&&e.gift||$('q').value).trim(),q=cur();if(done||!q||!text)return;if(mode==='daily'&&Date.now()>D().end)return;
  const s=S[pack.id],j=judge(pack.id,pi(q),text);
  if(j.hit)return accept(j.hit,q);
- if(j.ask){const old=mode==='endless'&&s.asked[q]||[],o=j.ask.filter(x=>!old.includes(x[1]));if(!o.length)return nope(`You already used ${j.ask[0][1]} here.`);return ask(o,q)}
+ if(j.ask){const old=mode==='endless'&&s.asked[q]||[],o=j.ask.filter(x=>!old.includes(x[1]));if(!o.length)return nope(`You already used ${j.ask[0][1]} here.`);return gift?accept(o[0],q):ask(o,q)}
  if(j.many)return nope(`${j.many} answers match that. Type a bit more.`);
  if(j.real)return nope(`${j.real} does not fit this one.`);
- s.miss.push({a:text,q,d:Date.now()});lastTry={q:text.slice(0,120),ok:0};shout();s.miss=s.miss.slice(-200);save();nope('Not in the database. Try another.');
+ if(!gift)s.miss.push({a:text,q,d:Date.now()});lastTry={q:text.slice(0,120),ok:0};shout();s.miss=s.miss.slice(-200);save();nope('Not in the database. Try another.');
 };
 const nope=t=>{panes('ask');$('q').select();$('q').focus({preventScroll:true});beep([[200,.12]]);msg(t)};
 // "Do you mean" holds the clock for up to 6 seconds
@@ -208,16 +210,17 @@ $('none').onclick=()=>{hold=0;if(!done&&cur())nope('Ok. Type it again.')};
 function accept(hit,q){
  hold=0;const s=S[pack.id],[t,name]=hit,old=mode==='endless'&&s.asked[q]||[];if(old.includes(name))return nope(`You already used ${name} here.`);
  if(mode==='endless')s.asked[q]=[...old,name].slice(-60);
- const r=run(),h=hints(q,name);r.log.push({a:name,q,t});r.log=r.log.slice(-200);r.n++;r.depth+=T[t].v;
- if(mode==='daily')dailyStep(t);else if(r.depth>r.best){r.best=r.depth;r.bestN=r.n;sync()}
+ const r=run(),h=hints(q,name);r.log.push(gift?{a:name,q,t,by:gift}:{a:name,q,t});r.log=r.log.slice(-200);r.n++;r.depth+=T[t].v;if(gift){r.gift=(r.gift||0)+T[t].v;r.giftN=(r.giftN||0)+1}
+ const own=r.depth-(r.gift||0);
+ if(mode==='daily')dailyStep(t);else if(own>r.best){r.best=own;r.bestN=r.n-(r.giftN||0);sync()}
  save();burst(t);beep([[523,.08],[440,.08],[349,.12],...(t>3?[[262,.12],[523,.25]]:[])]);
- result(`${T[t].n}, ${met(T[t].v)}`,'Counted as: '+name,t?h[0]:'',t<5?h[1]:'Nothing sits deeper than that.',RARE[t]);
+ result(`${T[t].n}, ${met(T[t].v)}`,'Counted as: '+name,t?h[0]:'',t<5?h[1]:'Nothing sits deeper than that.',gift?gift+' (admin) typed that one. It stays off the leaderboard.':RARE[t]);
 };
 $('next').onclick=()=>mode==='daily'?dailyGo():advance(true);
 $('skip').onclick=()=>{if(!cur())return;if(mode!=='daily')return advance(true);dailyStep(-1);dailyGo()};
 $('dgo').onclick=dailyGo;
 $('dcopy').onclick=async()=>{const t=`Fathom ${pack.name} ${D().day}: ${met(D().depth)}, ${D().n}/${N}`;try{await navigator.clipboard.writeText(t);msg('Copied.')}catch(e){msg(t)}};
-$('reset').onclick=()=>{if(!armed){armed=true;$('reset').textContent='SURE? BACK TO 0 M';setTimeout(()=>{armed=false;$('reset').textContent='START OVER'},3500);return}armed=false;$('reset').textContent='START OVER';const s=S[pack.id];s.depth=s.n=0;s.log=[];save();advance()};
+$('reset').onclick=()=>{if(!armed){armed=true;$('reset').textContent='SURE? BACK TO 0 M';setTimeout(()=>{armed=false;$('reset').textContent='START OVER'},3500);return}armed=false;$('reset').textContent='START OVER';const s=S[pack.id];s.depth=s.n=s.gift=s.giftN=0;s.log=[];save();advance()};
 let last=performance.now();
 setInterval(()=>{
  const now=performance.now(),dt=Math.min(1,(now-last)/1000);last=now;if(!pack)return;
@@ -246,6 +249,9 @@ async function route(force){
 $('q').addEventListener('focus',()=>{if(veil&&!done&&cur()){veil=false;$('ans').textContent=cur();msg('Go.');shout()}});
 document.addEventListener('visibilitychange',()=>{const on=cur()&&!done&&!veil;if(document.hidden){awayAt=on?performance.now():0;if(on&&mode==='daily'){const r=run();r.away=(r.away||0)+1;save()}return}
  if(awayAt&&on&&mode==='endless'&&performance.now()-awayAt>2000){advance();msg('You left, so here is a new one.')}awayAt=0;shout()});
+$('q').addEventListener('input',()=>{if(API.typing&&!veil)API.typing($('q').value)});
+// an admin typed an answer for this player. A wrong one costs nothing and leaves their own text alone
+if(API.onType)API.onType((text,by)=>{if(done||veil||!cur()||!text)return;const mine=$('q').value;gift=by;try{$('ask').onsubmit({preventDefault(){},gift:text})}finally{gift=''}if(!done){$('q').value=mine;lastTry={q:text,ok:0,by};msg(by+' (admin) tried "'+text+'". Not accepted.');shout()}});
 $('q').addEventListener('paste',e=>{e.preventDefault();msg('No pasting. Type it.')});$('q').addEventListener('drop',e=>e.preventDefault());
 addEventListener('hashchange',()=>route());
 // ---------- leaderboard ----------
@@ -254,7 +260,7 @@ function sync(){return syncing=syncing.then(async()=>{
  if(!user)return;const me=user;
  try{const all=await API.scores('fathom');for(const p of PACKS){const id=me.id+':'+p.id,s=S[p.id],d=DD[p.id],o=all.find(x=>x.id===id)||{},n={id,pack:p.id,name:me.name,best:Math.max(num(o.best),s.best),cars:s.best>num(o.best)?s.bestN:num(o.cars),day:o.day||'',dworth:num(o.dworth),dcars:num(o.dcars)};
   // a finished daily belongs to the first account that posts it
-  if(d&&d.over&&d.day>n.day&&(!d.by||d.by===me.id)){d.by=me.id;save();n.day=d.day;n.dworth=d.depth;n.dcars=d.n}
+  if(d&&d.over&&d.day>n.day&&(!d.by||d.by===me.id)){d.by=me.id;save();n.day=d.day;n.dworth=Math.max(0,d.depth-(d.gift||0));n.dcars=d.n-(d.giftN||0)}
   if((n.best||n.day)&&Object.keys(n).some(k=>n[k]!==o[k]))await API.postScore('fathom',n)}
  }catch(e){msg(/banned/.test(e.message)?e.message:'Could not post your score.')}
 })}

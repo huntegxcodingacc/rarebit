@@ -10,6 +10,7 @@ document.body.insertAdjacentHTML('beforeend',`<dialog id="pop" aria-labelledby="
  <p id="ge" role="alert"></p>
  <div class="row"><button class="btn gold" id="gb">LOG IN</button><button class="btn" type="button" id="gs">MAKE AN ACCOUNT</button></div><button class="lk" type="button" id="fg" hidden>Forgot password?</button></form></dialog>
 <dialog id="acct"><div class="dh"><h2 id="an"></h2><button type="button" class="btn ic x" aria-label="Close"></button></div><p id="ae"></p><p id="ab"></p><p id="bnd" hidden></p><a class="btn gold" id="adm" href="admin.html" hidden>ADMIN PANEL</a><p id="aerr" role="alert"></p><div class="row"><button class="btn grey" id="out">LOG OUT</button></div><button class="lk" type="button" id="del">Delete my account</button></dialog>
+<dialog id="vfy" aria-labelledby="vt"><form id="vf"><div class="dh"><h2 id="vt">Check your email</h2><button type="button" class="btn ic x" aria-label="Close"></button></div><p>We sent a code to <b id="vm"></b>. Look in spam too.</p><label>Code<input id="vc" inputmode="numeric" autocomplete="one-time-code" maxlength="12" pattern="[0-9 ]{6,12}" title="The number from the email" required></label><p id="ve" role="alert"></p><div class="row"><button class="btn gold" id="vb">CONFIRM</button><button class="btn" type="button" id="vr">SEND AGAIN</button></div><button class="lk" type="button" id="vx">Wrong email?</button></form></dialog>
 <dialog id="npw"><form id="npf"><div class="dh"><h2>New password</h2><button type="button" class="btn ic x" aria-label="Close"></button></div><label>New password<input id="np" type="password" autocomplete="new-password" minlength="8" maxlength="200" required></label><p id="ne" role="alert"></p><div class="row"><button class="btn gold">SAVE IT</button></div></form></dialog>`);
 const IC={
  on:['.....#......','....##..#...','...###...#..','######.#..#.','######..#.#.','######..#.#.','######..#.#.','######.#..#.','...###...#..','....##..#...','.....#......'],
@@ -45,8 +46,15 @@ function openLogin(){if(!$('pop').open){$('ge').textContent='';$('pop').showModa
 function setUser(u){user=u;ready=true;if(u&&$('pop').open)$('pop').close();$('pw').value='';const w=$('who');if(w){w.classList.toggle('gold',!u);w.classList.toggle('grey',!!u);w.title=u?'Logged in as '+u.name:'Log in'}subs.forEach(f=>f(u))}
 $('gs').onclick=()=>{signing=!signing;gateUI();$('em').focus()};
 $('gate').onsubmit=async e=>{e.preventDefault();if(working)return;working=true;$('gb').disabled=$('gs').disabled=true;$('ge').textContent='One sec…';
- try{const f={email:$('em').value,name:$('un').value,password:$('pw').value},u=await(signing?API.signup(f):API.login(f));signing=false;gateUI();setUser(u)}catch(err){$('ge').textContent=err.message||'That did not work. Try again.'}
+ try{const f={email:$('em').value,name:$('un').value,password:$('pw').value},u=await(signing?API.signup(f):API.login(f));signing=false;gateUI();setUser(u)}catch(err){if(err.verify)askCode(err.verify,$('pw').value);else $('ge').textContent=err.message||'That did not work. Try again.'}
  working=false;$('gb').disabled=$('gs').disabled=false};
+// the code that proves an email is real
+let vmail='',vpass='',vwait=0;
+const vtick=()=>{const s=Math.ceil((vwait-Date.now())/1000);$('vr').disabled=s>0;$('vr').textContent=s>0?'SEND AGAIN, '+s:'SEND AGAIN';if(s>0)setTimeout(vtick,500)};
+function askCode(mail,pass){vmail=mail;vpass=pass;$('vm').textContent=mail;$('vc').value='';$('ve').textContent='';$('ge').textContent='';$('pop').close();$('vfy').showModal();$('vc').focus();vwait=Date.now()+60000;vtick()}
+$('vf').onsubmit=async e=>{e.preventDefault();if($('vb').disabled)return;$('vb').disabled=true;$('ve').textContent='One sec…';try{const u=await API.verify(vmail,$('vc').value,vpass);vpass='';signing=false;gateUI();$('vfy').close();setUser(u)}catch(x){$('ve').textContent=x.message}$('vb').disabled=false};
+$('vr').onclick=async()=>{vwait=Date.now()+60000;vtick();try{await API.resend(vmail);$('ve').textContent='Sent. Use the newest one.'}catch(x){$('ve').textContent=x.message}};
+$('vx').onclick=()=>{$('vfy').close();signing=true;gateUI();openLogin()};
 if($('who'))$('who').onclick=()=>{if(!user)return openLogin();$('an').textContent=user.name;$('ae').textContent=user.email;$('ab').textContent=ui.summary();$('adm').hidden=!user.role;$('bnd').hidden=!user.banned;$('bnd').textContent='You are banned from the leaderboard.'+(user.reason?' Reason: '+user.reason:'');$('aerr').textContent='';$('acct').showModal()};
 $('out').onclick=async()=>{ui.beforeLogout();try{await API.logout()}catch(e){}$('acct').close();setUser(null)};
 let sure=false;const unsure=()=>{sure=false;$('del').textContent='Delete my account'};

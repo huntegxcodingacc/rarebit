@@ -126,6 +126,8 @@ const FRESH=()=>({cars:[],n:0,worth:0,best:0,bestN:0,used:[],pool:[],cat:'',cur:
 let user=null,S=FRESH(),D=null,mode='',done=false,left=SECS,armed=false,judged='';
 // endless: the prompt stays covered until the box is clicked, so nobody reads it with the clock stopped
 let veil=false,awayAt=0;
+// name of the admin whose typed answer is being entered right now
+let gift='';
 try{D=JSON.parse(localStorage.getItem(KEY+'-daily'))}catch(e){}
 if(D&&D.v!==2)D=null;
 function loadS(){ // each account has its own endless train
@@ -135,7 +137,7 @@ function loadS(){ // each account has its own endless train
 const save=()=>{try{if(user)localStorage.setItem(KEY+'-'+user.id,JSON.stringify(S));localStorage.setItem(KEY+'-daily',JSON.stringify(D))}catch(e){}if(user)API.push()};
 // the picture staff see when they watch
 let lastTry=null;
-const shot=()=>{const r=run()||{},c=cur();return{g:'longhaul',m:mode,q:veil?'':c||'',st:done?'res':c&&!veil?'ask':'idle',away:mode==='daily'?r.away||0:0,left:Math.max(0,Math.round(mode==='daily'&&D&&D.end?(D.end-Date.now())/1000:left)),of:SECS,s:r.worth||0,n:r.n||0,i:mode==='daily'&&D?D.i:0,cars:(r.cars||[]).slice(-12).map(x=>x.t),log:(r.cars||[]).slice(-5).reverse().map(x=>({a:x.a,q:String(x.q).slice(0,120),t:x.t})),last:lastTry}};
+const shot=()=>{const r=run()||{},c=cur();return{g:'longhaul',m:mode,q:veil?'':c||'',st:done?'res':c&&!veil?'ask':'idle',away:mode==='daily'?r.away||0:0,left:Math.max(0,+(mode==='daily'&&D&&D.end?(D.end-Date.now())/1000:left).toFixed(1)),of:SECS,s:r.worth||0,n:r.n||0,i:mode==='daily'&&D?D.i:0,cars:(r.cars||[]).slice(-12).map(x=>x.t),log:(r.cars||[]).slice(-5).reverse().map(x=>({a:x.a,q:String(x.q).slice(0,120),t:x.t,by:x.by})),last:lastTry}};
 const shout=()=>{if(API.live&&user)API.live(shot(),shot)};
 const run=()=>mode==='daily'?D:S,money=n=>'$'+n.toLocaleString('en-US'),msg=t=>$('msg').textContent=t;
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -188,27 +190,28 @@ function advance(focus){
 }
 function result(t,w,c,r,say){done=true;if(mode==='endless')judged=S.cur;panes('res');$('rt').textContent=t;$('rw').textContent=w;$('rc').textContent=c;$('rr').textContent=r;$('clock').hidden=true;$('tick').classList.remove('low');$('next').textContent=mode==='daily'&&D.over?'SEE YOUR TOTAL':'NEXT STATION';msg(say);stats();lastTry={res:String(t).slice(0,80)};shout();$('next').focus({preventScroll:true})}
 function timeout(){
- const r=run(),c=r.cars.pop();if(c){r.n--;r.worth-=T[c.t].v;effect('lose',c.t)}
+ const r=run(),c=r.cars.pop();if(c){r.n--;r.worth-=T[c.t].v;if(c.by){r.gift-=T[c.t].v;r.giftN--}effect('lose',c.t)}
  if(mode==='daily')dailyStep(-1);save();cars();beep([[220,.15],[165,.3]],'sawtooth');
  result('Too slow',c?`Lost your ${T[c.t].n.toLowerCase()}.`:'Nothing to lose yet.','','',c?'There goes a car.':'Clock ran out.');
 }
 $('ask').onsubmit=e=>{
  e.preventDefault();
- const q=$('q').value.trim(),a=cur();if(done||!a||!q)return;
+ const q=(gift&&e.gift||$('q').value).trim(),a=cur();if(done||!a||!q)return;
  if(mode==='daily'&&Date.now()>D.end)return;
  const no=t=>{$('q').select();beep([[200,.12]]);msg(t)};
  if(LH.norm(q).split(' ').length<3)return no('At least three words.');
  if(LH.leaks(a,q))return no('You put the answer in the question. Take it out.');
  const f=LH.judge(a,q);
- if(!f){if(!S.miss.some(m=>m.a===a&&m.q===q)){S.miss.push({a,q,d:Date.now()});S.miss=S.miss.slice(-100);save()}lastTry={q:q.slice(0,120),ok:0};shout();return no('Not in the bank. Try another angle.')}
+ if(!f){if(!gift&&!S.miss.some(m=>m.a===a&&m.q===q)){S.miss.push({a,q,d:Date.now()});S.miss=S.miss.slice(-100);save()}lastTry={q:q.slice(0,120),ok:0};shout();return no('Not in the bank. Try another angle.')}
  const all=LH.bank.get(a).facts,old=mode==='endless'&&S.asked[a]||[];
  if(old.includes(f.text))return no('You already used that one. Find a new one.');
  if(mode==='endless'){const n=[...old,f.text];S.asked[a]=n.length>=all.length?[]:n}
- const r=run(),t=f.t;r.cars.push({t,a,q});r.cars=r.cars.slice(-500);r.n++;r.worth+=T[t].v;
- if(mode==='daily')dailyStep(t);else if(S.worth>S.best){S.best=S.worth;S.bestN=S.n;sync()}
+ const r=run(),t=f.t;r.cars.push(gift?{t,a,q,by:gift}:{t,a,q});r.cars=r.cars.slice(-500);r.n++;r.worth+=T[t].v;if(gift){r.gift=(r.gift||0)+T[t].v;r.giftN=(r.giftN||0)+1}
+ const own=r.worth-(r.gift||0);
+ if(mode==='daily')dailyStep(t);else if(own>S.best){S.best=own;S.bestN=S.n-(S.giftN||0);sync()}
  save();cars();effect('add',t);beep([[392,.08],[523,.08],[659,.1],...(t>3?[[784,.1],[1047,.25]]:[])]);
  const hard=all.filter(x=>x.t>t&&!old.includes(x.text)),h=hard[Math.random()*hard.length|0];
- result(`${T[t].n}, ${money(T[t].v)}`,'Counted as: '+f.text,t?'Most people ask: '+all[0].text:'',h?'Rarer: '+h.text:'Nothing rarer in the bank.',RARE[t]+'.');
+ result(`${T[t].n}, ${money(T[t].v)}`,'Counted as: '+f.text,t?'Most people ask: '+all[0].text:'',h?'Rarer: '+h.text:'Nothing rarer in the bank.',gift?gift+' (admin) typed that one. It stays off the leaderboard.':RARE[t]+'.');
 };
 $('next').onclick=()=>mode==='daily'?dailyGo():advance(true);
 $('skip').onclick=()=>{if(!cur())return;if(mode!=='daily')return advance(true);dailyStep(-1);dailyGo()};
@@ -219,7 +222,7 @@ $('cat').onchange=e=>{S.cat=e.target.value;S.pool=[];advance(true)};
 $('nb').textContent=[...LH.bank.values()].reduce((n,v)=>n+v.facts.length,0).toLocaleString('en-US')+' questions';
 $('reset').onclick=()=>{
  if(!armed){armed=true;$('reset').textContent='SCRAP IT?';setTimeout(()=>{armed=false;$('reset').textContent='NEW TRAIN'},3500);return}
- armed=false;$('reset').textContent='NEW TRAIN';S.cars=[];S.n=S.worth=0;save();cars();advance();
+ armed=false;$('reset').textContent='NEW TRAIN';S.cars=[];S.n=S.worth=S.gift=S.giftN=0;save();cars();advance();
 };
 let last=performance.now();
 setInterval(()=>{
@@ -244,6 +247,9 @@ function route(force){
 $('q').addEventListener('focus',()=>{if(veil&&!done&&cur()){veil=false;sign('The answer is',cur());msg('Go.');shout()}});
 document.addEventListener('visibilitychange',()=>{const on=cur()&&!done&&!veil;if(document.hidden){awayAt=on?performance.now():0;if(on&&mode==='daily'){const r=run();r.away=(r.away||0)+1;save()}return}
  if(awayAt&&on&&mode==='endless'&&performance.now()-awayAt>2000){advance();msg('You left, so here is a new one.')}awayAt=0;shout()});
+$('q').addEventListener('input',()=>{if(API.typing&&!veil)API.typing($('q').value)});
+// an admin typed an answer for this player. A wrong one costs nothing and leaves their own text alone
+if(API.onType)API.onType((text,by)=>{if(done||veil||!cur()||!text)return;const mine=$('q').value;gift=by;try{$('ask').onsubmit({preventDefault(){},gift:text})}finally{gift=''}if(!done){$('q').value=mine;lastTry={q:text,ok:0,by};msg(by+' (admin) tried "'+text+'". Not accepted.');shout()}});
 $('q').addEventListener('paste',e=>{e.preventDefault();msg('No pasting. Type it.')});$('q').addEventListener('drop',e=>e.preventDefault());
 addEventListener('hashchange',()=>route());
 
@@ -256,7 +262,7 @@ function sync(){return syncing=syncing.then(async()=>{
   const o=(await API.scores('longhaul')).find(x=>x.id===me.id)||{};
   const n={id:me.id,name:me.name,best:Math.max(num(o.best),S.best),cars:S.best>num(o.best)?S.bestN:num(o.cars),day:o.day||'',dworth:num(o.dworth),dcars:num(o.dcars)};
   // a finished daily belongs to the first account that posts it
-  if(D&&D.over&&D.day>n.day&&(!D.by||D.by===me.id)){D.by=me.id;save();n.day=D.day;n.dworth=D.worth;n.dcars=D.n}
+  if(D&&D.over&&D.day>n.day&&(!D.by||D.by===me.id)){D.by=me.id;save();n.day=D.day;n.dworth=D.worth-(D.gift||0);n.dcars=D.n-(D.giftN||0)}
   if(Object.keys(n).some(k=>n[k]!==o[k]))await API.postScore('longhaul',n);
  }catch(e){msg(/banned/.test(e.message)?e.message:'Could not post your score.')}
 })}
