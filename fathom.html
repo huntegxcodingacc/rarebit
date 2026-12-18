@@ -43,6 +43,7 @@ body{background:#0d1a38}@media(max-width:860px){#dive{margin-top:232px}}
  <p id="cred"></p></dialog>
 <script src="assets/config.js"></script>
 <script src="assets/api.js"></script>
+<script src="assets/notes.js"></script>
 <script src="assets/common.js"></script>
 <script src="assets/sea.js"></script>
 <script>
@@ -160,7 +161,7 @@ const pi=q=>DATA[pack.id].p.findIndex(x=>x[0]===q);
 function stats(){
  const r=run(),daily=mode==='daily';$('worth').textContent=met(r.depth);$('hl').textContent=daily?'QUESTIONS':'ANSWERS';$('cars').hidden=daily;$('cars').textContent=r.n;$('stops').hidden=!daily;
  if(daily){$('stops').innerHTML=Array.from({length:N},(_,i)=>r.t[i]>=0?`<i style="background:${T[r.t[i]].c}"></i>`:`<i class="${i<r.i?'no':''}"></i>`).join('');$('stops').setAttribute('aria-label',`${r.i} of ${N} done`)}
- $('hd').textContent=daily?'DAILY':'ENDLESS';if(window.UI&&UI.boss)UI.boss(boss);$('hr').textContent=daily?r.over?'DONE':`${Math.min(N,r.i+(done?0:1))} OF ${N}`:user?'BEST '+met(r.best):'';
+ $('hd').textContent=daily?'DAILY':'ENDLESS';if(window.UI&&UI.boss){UI.boss(boss);UI.busy=()=>!!cur()&&!done&&!veil};$('hr').textContent=daily?r.over?'DONE':`${Math.min(N,r.i+(done?0:1))} OF ${N}`:user?'BEST '+met(r.best):'';
 }
 function logs(){const C=pack?run().log:[];$('log').replaceChildren(...(C.length?C.slice(-80).reverse().map(c=>{const li=document.createElement('li'),e=(t,v)=>Object.assign(document.createElement(t),{textContent:v});li.append(e('b',c.a),e('span',`${T[c.t].n}, ${met(T[c.t].v)}`),e('em',c.q));return li}):[Object.assign(document.createElement('li'),{textContent:pack?'Nothing yet.':'Pick a game first.'})]))}
 const panes=k=>{for(const p of['ask','dym','res','dp','locked'])$(p).hidden=p!==k};
@@ -282,7 +283,7 @@ $('tiers').innerHTML=T.map((t,i)=>`<li><b>${t.n}</b><span>${met(t.v)}</span><em>
 $('cred').textContent='Data: PokeAPI, anime-offline-database (ODbL), MyAnimeList and Steam sets from TidyTuesday, a VGChartz sales set, mledoze/countries (ODbL), Corpora (CC0), plus hand-made lists. Rarity is an estimate. Fan-made, not affiliated with Nintendo, The Pokemon Company or any studio.';
 // ---------- account ----------
 let quiet=false,first=true;
-UI.summary=()=>PACKS.map(p=>`${p.name}: ${met(S[p.id].best)}`).join(' / ');UI.beforeLogout=save;
+UI.busy=()=>true;UI.summary=()=>PACKS.map(p=>`${p.name}: ${met(S[p.id].best)}`).join(' / ');UI.beforeLogout=save;
 $('lopen').onclick=UI.openLogin;loadS();
 UI.onUser(u=>{const out=user&&!u;user=u;loadS();judged='';sync();quiet=out;route(true).then(()=>quiet=false);
  if(first){first=false;let p=performance.now();const loop=n=>{requestAnimationFrame(loop);if(n-p<30||!pack)return;const dt=Math.min(.1,(n-p)/1000);p=n;draw(n,dt)};requestAnimationFrame(loop)}});

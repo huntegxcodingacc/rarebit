@@ -9,7 +9,9 @@ document.body.insertAdjacentHTML('beforeend',`<dialog id="pop" aria-labelledby="
  <label class="ck" id="agel" hidden><input id="age" type="checkbox"><span>I am 13 or older and I am ok with the <a href="privacy.html" target="_blank">privacy page</a></span></label>
  <p id="ge" role="alert"></p>
  <div class="row"><button class="btn gold" id="gb">LOG IN</button><button class="btn" type="button" id="gs">MAKE AN ACCOUNT</button></div><button class="lk" type="button" id="fg" hidden>Forgot password?</button></form></dialog>
-<dialog id="acct"><div class="dh"><h2 id="an"></h2><button type="button" class="btn ic x" aria-label="Close"></button></div><p id="ae"></p><p id="ab"></p><p id="bnd" hidden></p><a class="btn gold" id="adm" href="admin.html" hidden></a><button class="btn" type="button" id="sgo" hidden>SUGGEST SOMETHING</button><p id="aerr" role="alert"></p><div class="row"><button class="btn grey" id="out">LOG OUT</button></div><button class="lk" type="button" id="del">Delete my account</button></dialog>
+<dialog id="acct"><div class="dh"><h2 id="an"></h2><button type="button" class="btn ic x" aria-label="Close"></button></div><p id="ae"></p><p id="ab"></p><p id="bnd" hidden></p><a class="btn gold" id="adm" href="admin.html" hidden></a><button class="btn" type="button" id="sgo" hidden>SUGGEST SOMETHING</button><button class="btn" type="button" id="pgo">PATCH NOTES</button><p id="aerr" role="alert"></p><div class="row"><button class="btn grey" id="out">LOG OUT</button></div><button class="lk" type="button" id="del">Delete my account</button></dialog>
+<dialog id="pn" aria-labelledby="pnt"><div class="dh"><h2 id="pnt">Patch notes</h2><button type="button" class="btn ic x" aria-label="Close"></button></div><div id="pnl2"></div><div class="row"><button class="btn gold" type="button" id="pno">GOT IT</button></div></dialog>
+<dialog id="upd" aria-labelledby="upt"><div class="dh"><h2 id="upt">New version out</h2></div><p>This page is out of date. Reload to keep going. Your progress is saved.</p><div class="row"><button class="btn gold" type="button" id="upb">RELOAD</button></div></dialog>
 <dialog id="sug" aria-labelledby="sgt"><form id="sgf"><div class="dh"><h2 id="sgt">Suggest something</h2><button type="button" class="btn ic x" aria-label="Close"></button></div><label>Topic<input id="sgh" minlength="3" maxlength="60" autocomplete="off" required></label><label>Your idea<textarea id="sgb" rows="5" minlength="10" maxlength="1000" required></textarea></label><p id="sge" role="status"></p><div class="row"><button class="btn gold" id="sgs">SEND IT</button></div></form><div id="sgm" hidden><h3>What you sent</h3><ul class="list cars" id="sgl"></ul></div></dialog>
 <dialog id="vfy" aria-labelledby="vt"><form id="vf"><div class="dh"><h2 id="vt">Check your email</h2><button type="button" class="btn ic x" aria-label="Close"></button></div><p>We sent a code to <b id="vm"></b>. Look in spam too.</p><label>Code<input id="vc" inputmode="numeric" autocomplete="one-time-code" maxlength="12" pattern="[0-9 ]{6,12}" title="The number from the email" required></label><p id="ve" role="alert"></p><div class="row"><button class="btn gold" id="vb">CONFIRM</button><button class="btn" type="button" id="vr">SEND AGAIN</button></div><button class="lk" type="button" id="vx">Wrong email?</button></form></dialog>
 <dialog id="npw"><form id="npf"><div class="dh"><h2>New password</h2><button type="button" class="btn ic x" aria-label="Close"></button></div><label>New password<input id="np" type="password" autocomplete="new-password" minlength="8" maxlength="200" required></label><p id="ne" role="alert"></p><div class="row"><button class="btn gold">SAVE IT</button></div></form></dialog>`);
@@ -43,7 +45,7 @@ if($('snd'))$('snd').onclick=()=>{mute=!mute;try{localStorage.setItem('site-mute
 // ---------- account ----------
 const RANK=u=>u&&u.role?u.role==='owner'?'owner':'staff':'';
 let user=null,ready=false,signing=false,working=false,subs=[];
-const ui={icon,beep,summary:()=>'',beforeLogout(){},get user(){return user},get ready(){return ready},get rank(){return RANK(user)},suggest,boss,onUser(f){subs.push(f);if(ready)f(user)},openLogin};
+const ui={icon,beep,summary:()=>'',beforeLogout(){},get user(){return user},get ready(){return ready},get rank(){return RANK(user)},busy:()=>false,notes,suggest,boss,onUser(f){subs.push(f);if(ready)f(user)},openLogin};
 function gateUI(){$('gt').textContent=signing?'Make an account':'Log in';$('gb').textContent=signing?'MAKE ACCOUNT':'LOG IN';$('gs').textContent=signing?'I HAVE ONE':'MAKE AN ACCOUNT';$('unl').hidden=!signing;$('un').required=$('age').required=signing;$('agel').hidden=!signing;$('fg').hidden=signing||!API.cloud;$('pw').autocomplete=signing?'new-password':'current-password';$('ge').textContent=''}
 function openLogin(){if(!$('pop').open){$('ge').textContent='';$('pop').showModal();$('em').focus()}}
 function setUser(u){user=u;ready=true;document.body.dataset.rank=RANK(u);if(u&&$('pop').open)$('pop').close();$('pw').value='';const w=$('who');if(w){w.classList.toggle('gold',!u);w.classList.toggle('grey',!!u);w.title=u?'Logged in as '+u.name:'Log in';let t=document.getElementById('rk');if(t)t.remove();if(RANK(u)&&document.body.classList.contains('site')){t=document.createElement('a');t.id='rk';t.className='btn rk';t.href='admin.html';t.textContent=RANK(u)==='owner'?'OWNER':'STAFF';t.title='Open the panel';w.before(t)}}bossOff();subs.forEach(f=>f(u))}
@@ -80,6 +82,24 @@ function boss(g){
   setInterval(()=>{if(bx&&bx.isConnected&&bx.open)fill()},500);document.body.append(bx)}
  fill()}
 function fill(){const v=bg.get(),f=bx.querySelector('form');if(!v)return;for(const k of['round','score','time','next'])if(!f[k].dataset.mine&&document.activeElement!==f[k])f[k].value=v[k];bx.querySelector('.rn').textContent=v.most===7?'Round (1 to 7)':'Answers so far'}
+// ---------- patch notes: pop up once per update, and stay in the account menu ----------
+const NL=window.NOTES||[];
+function notes(){if($('acct').open)$('acct').close();$('pnl2').replaceChildren(...NL.map(n=>{const s=document.createElement('section'),e=(t,v,c)=>Object.assign(document.createElement(t),{textContent:v,className:c||''});s.append(e('h3',n.date));for(const[k,l]of Object.entries(n.list)){const u=e('ul','','pl');u.append(...l.map(x=>e('li',x)));s.append(e('b',k,'tagk'),u)}return s}));
+ if(!$('pn').open)$('pn').showModal();$('pn').scrollTop=0;if(NL[0])try{localStorage.setItem('notes-seen',NL[0].id)}catch(e){}}
+$('pgo').onclick=notes;$('pno').onclick=()=>$('pn').close();$('pgo').hidden=!NL.length;
+// ---------- version check: an old page has to reload, but never in the middle of a question ----------
+const VERSION='fedb7270d4';
+const free=()=>{try{return!ui.busy()}catch(e){return true}},quietNow=()=>free()&&!document.querySelector('dialog[open]');
+let stale='';
+async function check(){if(stale||!VERSION||!/^http/.test(location.protocol))return;try{const r=await fetch('assets/version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;
+ // already reloaded for this one and still old: a cache is lagging, so do not trap anyone
+ if(typeof v==='string'&&v&&v!==VERSION&&sessionStorage.getItem('reloaded')!==v)stale=v}catch(e){}}
+$('upd').addEventListener('cancel',e=>e.preventDefault());$('upd').onclick=null;
+$('upb').onclick=()=>{ui.beforeLogout();try{sessionStorage.setItem('reloaded',stale)}catch(e){}location.reload()};
+check();setInterval(check,60000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
+let told=/admin(\.html)?$/.test(location.pathname);
+setInterval(()=>{if(document.hidden||!ready)return;if(stale){if(free()&&!$('upd').open)$('upd').showModal();return}
+ if(!told&&quietNow()){told=true;let seen='';try{seen=localStorage.getItem('notes-seen')}catch(e){}if(NL[0]&&seen!==NL[0].id)notes()}},700);
 let sure=false;const unsure=()=>{sure=false;$('del').textContent='Delete my account'};
 $('del').onclick=async()=>{if(!sure){sure=true;$('del').textContent='Really? This erases your scores for good. Click again.';setTimeout(unsure,6000);return}
  try{await API.remove(user);$('acct').close();setUser(null)}catch(e){$('aerr').textContent=e.message}unsure()};

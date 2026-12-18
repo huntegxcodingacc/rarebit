@@ -35,6 +35,7 @@
  <p>Questions are checked against a bank of <span id="nb"></span>, by key words. Click a car on the track to see what you asked.</p></dialog>
 <script src="assets/config.js"></script>
 <script src="assets/api.js"></script>
+<script src="assets/notes.js"></script>
 <script src="assets/common.js"></script>
 <script src="assets/train.js"></script>
 <script src="assets/bank.js"></script>
@@ -186,7 +187,7 @@ function stats(){
  const r=run(),daily=mode==='daily';$('worth').textContent=money(r.worth);
  $('hl').textContent=daily?'STOPS':'CARS';$('cars').hidden=daily;$('cars').textContent=r.n;$('stops').hidden=!daily;
  if(daily){const l=D.log||[];$('stops').innerHTML=Array.from({length:N},(_,i)=>l[i]>=0?`<i style="background:${T[l[i]].c}"></i>`:`<i class="${i<D.i?'no':''}"></i>`).join('');$('stops').setAttribute('aria-label',`${D.i} of ${N} done`)}
- $('hd').textContent=daily?'DAILY':'ENDLESS';if(window.UI&&UI.boss)UI.boss(boss);$('hr').textContent=daily?D.over?'DONE':`STATION ${Math.min(N,D.i+(done?0:1))} OF ${N}`:user?'BEST '+money(S.best):'';
+ $('hd').textContent=daily?'DAILY':'ENDLESS';if(window.UI&&UI.boss){UI.boss(boss);UI.busy=()=>!!cur()&&!done&&!veil};$('hr').textContent=daily?D.over?'DONE':`STATION ${Math.min(N,D.i+(done?0:1))} OF ${N}`:user?'BEST '+money(S.best):'';
 }
 function cars(){
  const C=run().cars;$('lh').textContent=mode==='daily'?"Today's cars":'Your cars';
@@ -313,7 +314,7 @@ $('b-board').onclick=$('dlb').onclick=board;
 $('b-cars').onclick=()=>$('dcars').showModal();$('b-help').onclick=()=>$('dhelp').showModal();
 // ---------- account ----------
 let quiet=false,first=true;
-UI.summary=()=>`Best train: ${money(S.best)}, ${S.bestN} cars`;UI.beforeLogout=save;$('lopen').onclick=UI.openLogin;
+UI.busy=()=>true;UI.summary=()=>`Best train: ${money(S.best)}, ${S.bestN} cars`;UI.beforeLogout=save;$('lopen').onclick=UI.openLogin;
 size();
 UI.onUser(u=>{quiet=!!user&&!u;user=u;loadS();judged='';sync();route(true);quiet=false;
  if(first){first=false;let p=performance.now();const loop=n=>{requestAnimationFrame(loop);if(n-p<30)return;const dt=Math.min(.1,(n-p)/1000);p=n;draw(n,dt)};requestAnimationFrame(loop)}});
