@@ -61,6 +61,13 @@ create table if not exists public.voids (
 );
 create index if not exists voids_user on public.voids (user_id, game);
 
+-- what a player has on screen right now, so staff can watch. One row per player, overwritten each time
+create table if not exists public.lives (
+  user_id uuid primary key references public.profiles on delete cascade,
+  data jsonb not null,
+  at timestamptz not null default now()
+);
+
 -- everything staff do
 create table if not exists public.mod_log (
   id bigint generated always as identity primary key,
@@ -80,7 +87,8 @@ alter table public.staff enable row level security;
 alter table public.bans enable row level security;
 alter table public.voids enable row level security;
 alter table public.mod_log enable row level security;
-revoke all on public.profiles, public.bests, public.dailies, public.saves, public.staff, public.bans, public.voids, public.mod_log from anon, authenticated;
+alter table public.lives enable row level security;
+revoke all on public.profiles, public.bests, public.dailies, public.saves, public.staff, public.bans, public.voids, public.mod_log, public.lives from anon, authenticated;
 
 -- every new account gets a profile with the username it signed up with
 create or replace function public.new_user() returns trigger
@@ -238,6 +246,53 @@ begin
   ) from public.profiles p left join public.staff s on s.user_id = p.id left join public.bans b on b.user_id = p.id where p.id = p_id);
 end $$;
 
+create or replace function public.put_live(p_data jsonb) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  if auth.uid() is null then raise exception 'not logged in'; end if;
+  if jsonb_typeof(p_data) <> 'object' or octet_length(p_data::text) > 4000 then raise exception 'too big'; end if;
+  insert into public.lives (user_id, data, at) values (auth.uid(), p_data, clock_timestamp())
+  on conflict (user_id) do update set data = excluded.data, at = excluded.at;
+end $$;
+
+-- who is playing: heard from in the last 45 seconds
+create or replace function public.admin_live() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if auth.uid() is null or public.staff_rank(auth.uid()) < 1 then raise exception 'Staff only.'; end if;
+  return (select coalesce(jsonb_agg(to_jsonb(t) order by t.name), '[]'::jsonb) from (
+    select p.id, p.name, s.role, b.user_id is not null as banned, l.data -> 'g' as game, l.data -> 'm' as mode
+    from public.lives l join public.profiles p on p.id = l.user_id
+    left join public.staff s on s.user_id = p.id left join public.bans b on b.user_id = p.id
+    where l.at > now() - interval '45 seconds' order by l.at desc limit 100) t);
+end $$;
+
+create or replace function public.admin_watch(p_id uuid) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if auth.uid() is null or public.staff_rank(auth.uid()) < 1 then raise exception 'Staff only.'; end if;
+  return (select jsonb_build_object('name', p.name, 'data', l.data, 'age', extract(epoch from clock_timestamp() - l.at))
+    from public.profiles p left join public.lives l on l.user_id = p.id where p.id = p_id);
+end $$;
+
+-- guesses the games did not accept, most wanted first, without usernames. Only for the SQL Editor; the site cannot call it
+create or replace function public.miss_report(p_hours int) returns table (game text, prompt text, typed text, players bigint, times bigint)
+language sql stable security definer set search_path = '' as $$
+  with e as (
+    select s.user_id, 'longhaul' as game, m.v ->> 'a' as prompt, m.v ->> 'q' as typed, m.v -> 'd' as d
+    from public.saves s cross join lateral jsonb_array_elements(case when jsonb_typeof(s.data -> 'longhaul' -> 'miss') = 'array' then s.data -> 'longhaul' -> 'miss' else '[]'::jsonb end) m(v)
+    union all
+    select s.user_id, f.key, m.v ->> 'q', m.v ->> 'a', m.v -> 'd'
+    from public.saves s cross join lateral jsonb_each(case when jsonb_typeof(s.data -> 'fathom') = 'object' then s.data -> 'fathom' else '{}'::jsonb end) f
+    cross join lateral jsonb_array_elements(case when jsonb_typeof(f.value -> 'miss') = 'array' then f.value -> 'miss' else '[]'::jsonb end) m(v)
+    where f.key in ('general', 'pokemon', 'anime', 'games')
+  )
+  select e.game, left(e.prompt, 160), lower(left(btrim(e.typed), 120)), count(distinct e.user_id), count(*)
+  from e where btrim(coalesce(e.typed, '')) <> '' and e.prompt is not null
+    and case when jsonb_typeof(e.d) = 'number' then e.d::text::numeric else 0 end >= case when p_hours > 9000 then 0 else (extract(epoch from now()) - p_hours * 3600) * 1000 end
+  group by 1, 2, 3 order by 4 desc, 5 desc, 1, 2, 3 limit 300;
+$$;
+
 create or replace function public.admin_ban(p_id uuid, p_on boolean, p_reason text) returns void
 language plpgsql security definer set search_path = '' as $$
 begin
@@ -307,8 +362,10 @@ end $$;
 revoke execute on function public.new_user(), public.name_free(text), public.my_name(), public.post_score(text, int, int, date, int, int),
   public.leaderboard(text[], date), public.load_save(), public.put_save(jsonb), public.delete_account(),
   public.staff_rank(uuid), public.must_outrank(uuid), public.my_status(), public.admin_players(text, text, int), public.admin_player(uuid), public.admin_ban(uuid, boolean, text),
-  public.admin_rename(uuid, text), public.admin_clear(uuid, text), public.admin_role(uuid, text), public.admin_log() from public, anon, authenticated;
+  public.admin_rename(uuid, text), public.admin_clear(uuid, text), public.admin_role(uuid, text), public.admin_log(),
+  public.put_live(jsonb), public.admin_live(), public.admin_watch(uuid), public.miss_report(int) from public, anon, authenticated;
 grant execute on function public.name_free(text), public.leaderboard(text[], date) to anon, authenticated;
 grant execute on function public.my_name(), public.post_score(text, int, int, date, int, int), public.load_save(), public.put_save(jsonb), public.delete_account() to authenticated;
 grant execute on function public.my_status(), public.admin_players(text, text, int), public.admin_player(uuid), public.admin_ban(uuid, boolean, text),
-  public.admin_rename(uuid, text), public.admin_clear(uuid, text), public.admin_role(uuid, text), public.admin_log() to authenticated;
+  public.admin_rename(uuid, text), public.admin_clear(uuid, text), public.admin_role(uuid, text), public.admin_log(),
+  public.put_live(jsonb), public.admin_live(), public.admin_watch(uuid) to authenticated;

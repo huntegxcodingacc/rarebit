@@ -159,13 +159,17 @@ function stats(){
 }
 function logs(){const C=pack?run().log:[];$('log').replaceChildren(...(C.length?C.slice(-80).reverse().map(c=>{const li=document.createElement('li'),e=(t,v)=>Object.assign(document.createElement(t),{textContent:v});li.append(e('b',c.a),e('span',`${T[c.t].n}, ${met(T[c.t].v)}`),e('em',c.q));return li}):[Object.assign(document.createElement('li'),{textContent:pack?'Nothing yet.':'Pick a game first.'})]))}
 const panes=k=>{for(const p of['ask','dym','res','dp','locked'])$(p).hidden=p!==k};
+// the picture staff see when they watch
+let lastTry=null;
+const shot=()=>{const r=pack&&run()||{},c=pack&&cur();return{g:pack?pack.id:'',m:mode,q:c||'',st:done?'res':c?'ask':'idle',left:Math.max(0,Math.round(mode==='daily'&&r.end?(r.end-Date.now())/1000:left)),of:SECS,s:r.depth||0,n:r.n||0,i:mode==='daily'?r.i||0:0,log:(r.log||[]).slice(-5).reverse().map(x=>({a:x.a,q:x.q,t:x.t})),last:lastTry}};
+const shout=()=>{if(API.live&&user&&pack)API.live(shot(),shot)};
 function clock(s){const on=!!cur()&&!done;$('clock').hidden=!on;if(!on)return;$('bar').style.width=Math.max(0,s/SECS*100)+'%';const n=Math.max(0,Math.ceil(s));if($('secs').textContent!==''+n)$('secs').textContent=n;$('tick').classList.toggle('low',n<=5)}
-function show(){done=false;hold=0;panes('ask');$('ans').textContent=cur();$('q').value='';left=SECS;clock(mode==='daily'?(D().end-Date.now())/1000:SECS);$('skip').textContent=mode==='daily'?'PASS':'SKIP';stats()}
+function show(){done=false;hold=0;panes('ask');$('ans').textContent=cur();$('q').value='';left=SECS;clock(mode==='daily'?(D().end-Date.now())/1000:SECS);$('skip').textContent=mode==='daily'?'PASS':'SKIP';stats();lastTry=null;shout()}
 function dailyPanel(){
  const d=D();done=false;panes('dp');$('clock').hidden=true;$('tick').classList.remove('low');$('ans').textContent=d.over?met(d.depth):"Today's seven";
  $('dt').textContent=d.over?'Daily done':d.i?`Prompt ${d.i+1} of ${N}`:'Ready to dive';
  $('dd').textContent=d.over?`${d.n} of ${N} answered.${user?'':' Log in to post it on the leaderboard.'}`:d.i?'The bell is holding.':'Seven prompts, 25 seconds each, one run a day. The bottom is 7,000 m.';
- $('dgo').hidden=d.over;$('dgo').textContent=d.i?'CONTINUE':'START';$('dcopy').hidden=$('dlb').hidden=$('dn').hidden=!d.over;
+ $('dgo').hidden=d.over;$('dgo').textContent=d.i?'CONTINUE':'START';$('dcopy').hidden=$('dlb').hidden=$('dn').hidden=!d.over;lastTry=null;shout();
  msg(d.over?d.depth>=5000?'That is deep. Same time tomorrow.':'Back on the boat. Same time tomorrow.':'One answer each. Skip the obvious ones.');stats();
 }
 function dailyGo(){if(D().over)return dailyPanel();D().end=Date.now()+SECS*1000;save();show();msg('Go. First thing nobody else would say.');$('q').focus({preventScroll:true})}
@@ -174,7 +178,7 @@ function advance(focus){
  const s=S[pack.id],last=s.cur;judged='';if(!s.pool.length){s.pool=order(pack.id,Math.random).reverse();if(s.pool[s.pool.length-1]===last)s.pool.unshift(s.pool.pop())}
  s.cur=s.pool.pop();save();show();msg('Rarer is deeper.');if(focus)$('q').focus({preventScroll:true});
 }
-function result(t,w,c,r,say){done=true;hold=0;if(mode==='endless')judged=S[pack.id].cur;panes('res');$('rt').textContent=t;$('rw').textContent=w;$('rc').textContent=c;$('rr').textContent=r;$('clock').hidden=true;$('tick').classList.remove('low');$('next').textContent=mode==='daily'&&D().over?'SEE YOUR TOTAL':'NEXT';msg(say);stats();$('next').focus({preventScroll:true})}
+function result(t,w,c,r,say){done=true;hold=0;if(mode==='endless')judged=S[pack.id].cur;panes('res');$('rt').textContent=t;$('rw').textContent=w;$('rc').textContent=c;$('rr').textContent=r;$('clock').hidden=true;$('tick').classList.remove('low');$('next').textContent=mode==='daily'&&D().over?'SEE YOUR TOTAL':'NEXT';msg(say);stats();lastTry={res:String(t).slice(0,80)};shout();$('next').focus({preventScroll:true})}
 // what others usually say, and a few deep ones
 function hints(q,not){const L=DATA[pack.id].p[pi(q)][1],f=l=>l.map(x=>label(pack.id,x)).filter(x=>x!==not),lo=f(L.find(l=>l.length)||[]).slice(0,3),hi=[];for(let i=5;i>2&&hi.length<3;i--){const l=f(L[i]);while(l.length&&hi.length<3)hi.push(l.splice(Math.random()*l.length|0,1)[0])}return[lo.length?'Everyone says: '+lo.join(', '):'',hi.length?'Deeper: '+hi.join(', '):'']}
 function timeout(){
@@ -188,7 +192,7 @@ $('ask').onsubmit=e=>{
  if(j.ask){const old=mode==='endless'&&s.asked[q]||[],o=j.ask.filter(x=>!old.includes(x[1]));if(!o.length)return nope(`You already used ${j.ask[0][1]} here.`);return ask(o,q)}
  if(j.many)return nope(`${j.many} answers match that. Type a bit more.`);
  if(j.real)return nope(`${j.real} does not fit this one.`);
- s.miss.push({a:text,q});s.miss=s.miss.slice(-200);save();nope('Not in the database. Try another.');
+ s.miss.push({a:text,q,d:Date.now()});lastTry={q:text.slice(0,120),ok:0};shout();s.miss=s.miss.slice(-200);save();nope('Not in the database. Try another.');
 };
 const nope=t=>{panes('ask');$('q').select();$('q').focus({preventScroll:true});beep([[200,.12]]);msg(t)};
 // "Do you mean" holds the clock for up to 6 seconds

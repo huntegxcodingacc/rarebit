@@ -33,6 +33,7 @@ if(!CLOUD)return local;
 
 // ---------- Supabase ----------
 const FATHOM=['general','pokemon','anime','games'];
+let beat=null,liveT=0,liveAt=-1e4,fresh=null;
 let me=null,timer=0,recover=null,recovering=false;
 const client=new Promise((ok,no)=>{const s=document.createElement('script');s.src='assets/supabase.js';s.onerror=()=>no(Error('Could not load the login. Refresh to try again.'));
  s.onload=()=>{const c=supabase.createClient(cfg.supabaseUrl,cfg.supabaseKey);c.auth.onAuthStateChange(e=>{if(e==='PASSWORD_RECOVERY'){recovering=true;if(recover)recover()}});ok(c)};document.head.append(s)});
@@ -78,11 +79,14 @@ const api={
  onRecover(f){recover=f;if(recovering)f()},
  async scores(game){const r=await rpc('leaderboard',{p_games:game==='fathom'?FATHOM:[game],p_day:today()});return r.map(x=>({id:game==='fathom'?x.user_id+':'+x.game:x.user_id,pack:x.game,name:x.name,best:x.best,cars:x.cars,day:x.day||'',dworth:x.dworth,dcars:x.dcars}))},
  async postScore(game,r){await rpc('post_score',{p_game:game==='fathom'?r.pack:game,p_best:r.best,p_answers:r.cars,p_day:r.day||null,p_score:r.dworth,p_count:r.dcars})},
+ // what is on screen right now, for staff watching. At most one a second, and a ping so they show as online
+ live(d,f){if(f)fresh=f;beat=d;if(!me||liveT)return;const go=()=>{liveT=0;if(!me||!beat||document.hidden)return;const x=beat,w=performance.now();rpc('put_live',{p_data:x}).catch(()=>{});liveAt=w};liveT=setTimeout(go,Math.max(60,1000-(performance.now()-liveAt)))},
  // staff tools. The database checks the role on every one of these
- staff:{players:(q,show,skip)=>rpc('admin_players',{p_search:q,p_show:show,p_skip:skip}),player:id=>rpc('admin_player',{p_id:id}),ban:(id,on,why)=>rpc('admin_ban',{p_id:id,p_on:on,p_reason:why}),rename:(id,name)=>rpc('admin_rename',{p_id:id,p_name:name}),clear:(id,game)=>rpc('admin_clear',{p_id:id,p_game:game}),role:(id,role)=>rpc('admin_role',{p_id:id,p_role:role}),log:()=>rpc('admin_log')},
+ staff:{players:(q,show,skip)=>rpc('admin_players',{p_search:q,p_show:show,p_skip:skip}),player:id=>rpc('admin_player',{p_id:id}),ban:(id,on,why)=>rpc('admin_ban',{p_id:id,p_on:on,p_reason:why}),rename:(id,name)=>rpc('admin_rename',{p_id:id,p_name:name}),clear:(id,game)=>rpc('admin_clear',{p_id:id,p_game:game}),role:(id,role)=>rpc('admin_role',{p_id:id,p_role:role}),log:()=>rpc('admin_log'),live:()=>rpc('admin_live'),watch:id=>rpc('admin_watch',{p_id:id})},
  // called after every change; sends a few seconds later so a fast run is one upload
  push(){if(!me)return;try{write('save-dirty-'+me.id,true)}catch(e){return}clearTimeout(timer);timer=setTimeout(flush,4000)},
 };
+setInterval(()=>{if(me&&beat&&fresh&&!document.hidden&&performance.now()-liveAt>15000)api.live(fresh())},5000);
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&timer)flush()});
 return api;
 })();

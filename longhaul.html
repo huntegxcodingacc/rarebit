@@ -131,6 +131,10 @@ function loadS(){ // each account has its own endless train
  S.pool=S.size===LH.bank.size?S.pool.filter(a=>LH.bank.has(a)):[];if(!LH.bank.has(S.cur))S.cur='';if(!LH.cats.includes(S.cat))S.cat='';$('cat').value=S.cat;
 }
 const save=()=>{try{if(user)localStorage.setItem(KEY+'-'+user.id,JSON.stringify(S));localStorage.setItem(KEY+'-daily',JSON.stringify(D))}catch(e){}if(user)API.push()};
+// the picture staff see when they watch
+let lastTry=null;
+const shot=()=>{const r=run()||{},c=cur();return{g:'longhaul',m:mode,q:c||'',st:done?'res':c?'ask':'idle',left:Math.max(0,Math.round(mode==='daily'&&D&&D.end?(D.end-Date.now())/1000:left)),of:SECS,s:r.worth||0,n:r.n||0,i:mode==='daily'&&D?D.i:0,cars:(r.cars||[]).slice(-12).map(x=>x.t),log:(r.cars||[]).slice(-5).reverse().map(x=>({a:x.a,q:String(x.q).slice(0,120),t:x.t})),last:lastTry}};
+const shout=()=>{if(API.live&&user)API.live(shot(),shot)};
 const run=()=>mode==='daily'?D:S,money=n=>'$'+n.toLocaleString('en-US'),msg=t=>$('msg').textContent=t;
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 // same date = same seven answers for everyone, each from a different category; a category repeats only once its list is used up
@@ -163,12 +167,12 @@ function cars(){
 const sign=(l,t)=>{$('al').textContent=l;$('ans').textContent=t};
 const panes=k=>{for(const p of['ask','res','dp','locked'])$(p).hidden=p!==k};
 function clock(sec){const on=!!cur()&&!done;$('clock').hidden=!on;if(!on)return;$('bar').style.width=Math.max(0,sec/SECS*100)+'%';const n=Math.max(0,Math.ceil(sec)),t=(n/60|0)+':'+String(n%60).padStart(2,'0');if($('secs').textContent!==t)$('secs').textContent=t;$('tick').classList.toggle('low',n<=10)}
-function show(){done=false;panes('ask');sign('The answer is',cur());$('q').value='';left=SECS;clock(mode==='daily'&&D.end?(D.end-Date.now())/1000:SECS);$('skip').textContent=mode==='daily'?'PASS':'SKIP';stats()}
+function show(){done=false;panes('ask');sign('The answer is',cur());$('q').value='';left=SECS;clock(mode==='daily'&&D.end?(D.end-Date.now())/1000:SECS);$('skip').textContent=mode==='daily'?'PASS':'SKIP';stats();lastTry=null;shout()}
 function dailyPanel(){
  done=false;panes('dp');$('clock').hidden=true;D.over?sign('Your train is worth',money(D.worth)):sign('Next answer','? ? ?');$('tick').classList.remove('low');
  $('dt').textContent=D.over?'End of the daily':D.i?`Station ${D.i+1} of ${N}`:"Today's daily";
  $('dd').textContent=D.over?`${D.n} ${D.n===1?'car':'cars'} made it.${user?'':' Log in to post it on the leaderboard.'}`:D.i?'Your train is waiting.':'Seven answers, the same for everyone. 1:30 each, one run a day.';
- $('dgo').hidden=D.over;$('dgo').textContent=D.i?'CONTINUE':'START';$('dcopy').hidden=$('dlb').hidden=$('dn').hidden=!D.over;
+ $('dgo').hidden=D.over;$('dgo').textContent=D.i?'CONTINUE':'START';$('dcopy').hidden=$('dlb').hidden=$('dn').hidden=!D.over;lastTry=null;shout();
  msg(D.over?"That's the whole line. Same time tomorrow.":D.i?'Still here? Good. So is the train.':'Daily run. Try not to lose any cars.');stats();
 }
 function dailyGo(){if(D.over)return dailyPanel();D.end=Date.now()+SECS*1000;save();show();msg('What question gets that answer?');$('q').focus({preventScroll:true})}
@@ -180,7 +184,7 @@ function advance(focus){
  S.cur=S.pool.pop();save();show();msg('What question gets that answer?');
  if(focus)$('q').focus({preventScroll:true});
 }
-function result(t,w,c,r,say){done=true;if(mode==='endless')judged=S.cur;panes('res');$('rt').textContent=t;$('rw').textContent=w;$('rc').textContent=c;$('rr').textContent=r;$('clock').hidden=true;$('tick').classList.remove('low');$('next').textContent=mode==='daily'&&D.over?'SEE YOUR TOTAL':'NEXT STATION';msg(say);stats();$('next').focus({preventScroll:true})}
+function result(t,w,c,r,say){done=true;if(mode==='endless')judged=S.cur;panes('res');$('rt').textContent=t;$('rw').textContent=w;$('rc').textContent=c;$('rr').textContent=r;$('clock').hidden=true;$('tick').classList.remove('low');$('next').textContent=mode==='daily'&&D.over?'SEE YOUR TOTAL':'NEXT STATION';msg(say);stats();lastTry={res:String(t).slice(0,80)};shout();$('next').focus({preventScroll:true})}
 function timeout(){
  const r=run(),c=r.cars.pop();if(c){r.n--;r.worth-=T[c.t].v;effect('lose',c.t)}
  if(mode==='daily')dailyStep(-1);save();cars();beep([[220,.15],[165,.3]],'sawtooth');
@@ -194,7 +198,7 @@ $('ask').onsubmit=e=>{
  if(LH.norm(q).split(' ').length<3)return no('At least three words.');
  if(LH.leaks(a,q))return no('You put the answer in the question. Take it out.');
  const f=LH.judge(a,q);
- if(!f){if(!S.miss.some(m=>m.a===a&&m.q===q)){S.miss.push({a,q});S.miss=S.miss.slice(-100);save()}return no('Not in the bank. Try another angle.')}
+ if(!f){if(!S.miss.some(m=>m.a===a&&m.q===q)){S.miss.push({a,q,d:Date.now()});S.miss=S.miss.slice(-100);save()}lastTry={q:q.slice(0,120),ok:0};shout();return no('Not in the bank. Try another angle.')}
  const all=LH.bank.get(a).facts,old=mode==='endless'&&S.asked[a]||[];
  if(old.includes(f.text))return no('You already used that one. Find a new one.');
  if(mode==='endless'){const n=[...old,f.text];S.asked[a]=n.length>=all.length?[]:n}
