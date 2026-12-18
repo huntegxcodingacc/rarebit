@@ -93,7 +93,7 @@ const openLH=()=>{$('lhd').showModal();$('lhd').scrollTop=0};
 {const T=[{n:'Puddle',v:50,c:'#9a9daa'},{n:'Shallows',v:150,c:'#6fd0e8'},{n:'Open water',v:300,c:'#4f8fe0'},{n:'Twilight',v:500,c:'#8a63d8'},{n:'Trench',v:750,c:'#e0628a'},{n:'Abyss',v:1000,c:'#ffc24d'}],R=['Everyone says that.','Pretty common.','Decent answer.','Not many get that one.','Rare. Respect.','Almost nobody says that.'];$('frr').append(...T.map((t,i)=>rarRow(t,t.v.toLocaleString('en-US')+' M',R[i])))}
 $('lhb').onclick=openLH;$('gdb').onclick=()=>$('guide').scrollIntoView({behavior:SEA.still?'auto':'smooth'});
 // social buttons: links live in assets/config.js
-$('soc').append(...[['tiktok','TIKTOK','note'],['youtube','YOUTUBE','play'],['discord','DISCORD','chat']].map(([k,n,ic])=>{const u=(SITE.social||{})[k]||'',ok=/^https:\/\//.test(u),e=document.createElement(ok?'a':'span');e.className='btn'+(ok?'':' soon');if(ok){e.href=u;e.target='_blank';e.rel='noopener'}e.innerHTML=UI.icon(ic);e.append(n);if(!ok)e.append(Object.assign(document.createElement('small'),{textContent:'SOON'}));return e}));
+$('soc').append(...[['tiktok','TIKTOK','note'],['discord','DISCORD','chat']].map(([k,n,ic])=>{const u=(SITE.social||{})[k]||'',ok=/^https:\/\//.test(u),e=document.createElement(ok?'a':'span');e.className='btn'+(ok?'':' soon');if(ok){e.href=u;e.target='_blank';e.rel='noopener'}e.innerHTML=UI.icon(ic);e.append(n);if(!ok)e.append(Object.assign(document.createElement('small'),{textContent:'SOON'}));return e}));
 $('go').onclick=()=>UI.user?location.href='games.html':UI.openLogin();
 go();
 }
