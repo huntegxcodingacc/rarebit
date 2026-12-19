@@ -667,13 +667,12 @@ begin
   perform realtime.send('{}'::jsonb, 'status', 'play:' || p_id, true);
 end $$;
 
--- p_on null only reads it
+-- p_on null only reads it. The panel warns first when no code has ever worked
 create or replace function public.owner_verify_rule(p_on boolean) returns boolean
 language plpgsql security definer set search_path = '' as $$
 begin
   if auth.uid() is null or public.staff_rank(auth.uid()) < 2 then raise exception 'Owners only.'; end if;
   if p_on is not null then
-    if p_on and not exists (select 1 from public.verified where done_by is null) then raise exception 'Verify your own email with a code first. That proves the emails work, so nobody gets locked out.'; end if;
     insert into public.settings (key, value) values ('require_verify', to_jsonb(p_on)) on conflict (key) do update set value = excluded.value;
     insert into public.mod_log (actor, action, detail) values (auth.uid(), 'verified emails', case when p_on then 'required' else 'not required' end);
   end if;
@@ -1244,3 +1243,12 @@ begin
 end $$;
 revoke execute on function public.owner_emails(boolean, text, timestamptz) from public, anon, authenticated;
 grant execute on function public.owner_emails(boolean, text, timestamptz) to authenticated;
+-- has anybody ever verified with a code? Then the emails work
+create or replace function public.owner_codes_work() returns boolean
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  if auth.uid() is null or public.staff_rank(auth.uid()) < 2 then raise exception 'Owners only.'; end if;
+  return exists (select 1 from public.verified where done_by is null);
+end $$;
+revoke execute on function public.owner_codes_work() from public, anon, authenticated;
+grant execute on function public.owner_codes_work() to authenticated;

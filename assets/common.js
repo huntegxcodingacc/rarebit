@@ -143,7 +143,7 @@ function notes(){if($('acct').open)$('acct').close();$('pnl2').replaceChildren(.
  if(!$('pn').open)$('pn').showModal();$('pn').scrollTop=0;if(NL[0])try{localStorage.setItem('notes-seen',NL[0].id)}catch(e){}}
 $('pgo').onclick=notes;$('pno').onclick=()=>$('pn').close();$('pgo').hidden=!NL.length;
 // ---------- version check: an old page has to reload, but never in the middle of a question ----------
-const VERSION='efb8eb6b97';
+const VERSION='cf5f7494e5';
 const free=()=>{try{return!ui.busy()}catch(e){return true}},quietNow=()=>free()&&!document.querySelector('dialog[open]');
 
 async function check(){if(stale||!VERSION||!/^http/.test(location.protocol))return;try{const r=await fetch('assets/version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;
