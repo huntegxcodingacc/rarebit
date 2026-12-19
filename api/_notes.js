@@ -1,5 +1,5 @@
-// Patch notes. Newest goes on top. A new id makes the popup show once for everybody.
-window.NOTES = [
+// Patch notes that came with the site. Newest goes on top. Edits from the control room live in the database, see notes.js
+module.exports = [
   {id: '2026-12-19', date: 'Version 0.9, December 19, 2026', list: {
     'NEW': [
       "Holiday themes: Christmas, Valentine's, St. Patrick's, Halloween and Thanksgiving. The whole site changes, even the rabbit.",

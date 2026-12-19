@@ -1370,5 +1370,49 @@ begin
 end $$;
 revoke execute on function public.boss_version(text) from public, anon, authenticated;
 grant execute on function public.boss_version(text) to authenticated;
+-- ---------- patch notes changed from the control room ----------
+-- The notes that came with the site are in api/_notes.js. A row here with the same id replaces one, hidden takes it away, a new id adds one.
+create table if not exists public.patch_edits (
+  id text primary key check (id ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}[a-z0-9]{0,12}$'),
+  date text not null default '',
+  list jsonb not null default '{}',
+  hidden boolean not null default false,
+  at timestamptz not null default now()
+);
+alter table public.patch_edits enable row level security;
+revoke all on public.patch_edits from anon, authenticated;
+
+create or replace function public.patch_notes() returns jsonb
+language sql stable security definer set search_path = '' as $$
+  select coalesce(jsonb_agg(case when hidden then jsonb_build_object('id', id, 'hidden', true) else jsonb_build_object('id', id, 'date', date, 'list', list) end order by id desc), '[]'::jsonb) from public.patch_edits;
+$$;
+
+-- null makes a new one. Ids start with the day, so sorting by id puts the newest first
+create or replace function public.boss_note(p_id text, p_date text, p_list jsonb) returns text
+language plpgsql security definer set search_path = '' as $$
+declare i text := coalesce(p_id, to_char(now() at time zone 'America/Chicago', 'YYYY-MM-DD"x"HH24MISS')); t text := btrim(coalesce(p_date, ''));
+begin
+  perform public.boss_only();
+  if i !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}[a-z0-9]{0,12}$' then raise exception 'Those notes do not exist.'; end if;
+  if char_length(t) not between 1 and 80 then raise exception 'The title can be 1 to 80 characters.'; end if;
+  if p_list is null or jsonb_typeof(p_list) <> 'object' or p_list = '{}'::jsonb then raise exception 'Write at least one line.'; end if;
+  if octet_length(p_list::text) > 12000 then raise exception 'That is too long.'; end if;
+  if exists (select 1 from jsonb_each(p_list) x where x.key not in ('NEW', 'BETTER', 'FIXED', 'GOOD TO KNOW') or jsonb_typeof(x.value) <> 'array') then raise exception 'That does not look right.'; end if;
+  if exists (select 1 from jsonb_each(p_list) x, jsonb_array_elements(x.value) y where jsonb_typeof(y.value) <> 'string' or char_length(y.value #>> '{}') not between 1 and 500) then raise exception 'A line can be 500 characters at most.'; end if;
+  insert into public.patch_edits (id, date, list) values (i, t, p_list) on conflict (id) do update set date = excluded.date, list = excluded.list, hidden = false, at = now();
+  insert into public.mod_log (actor, action, detail) values (auth.uid(), case when p_id is null then 'posted patch notes' else 'changed patch notes' end, t);
+  return i;
+end $$;
+
+create or replace function public.boss_unnote(p_id text) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.boss_only();
+  insert into public.patch_edits (id, hidden) values (p_id, true) on conflict (id) do update set hidden = true, at = now();
+  insert into public.mod_log (actor, action, detail) values (auth.uid(), 'took down patch notes', p_id);
+end $$;
+revoke execute on function public.patch_notes(), public.boss_note(text, text, jsonb), public.boss_unnote(text) from public, anon, authenticated;
+grant execute on function public.patch_notes() to anon, authenticated;
+grant execute on function public.boss_note(text, text, jsonb), public.boss_unnote(text) to authenticated;
 -- starts in beta. Does nothing if you already released
 insert into public.settings (key, value) values ('beta', jsonb_build_object('on', true, 'since', now())) on conflict do nothing;

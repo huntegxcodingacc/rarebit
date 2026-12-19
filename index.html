@@ -38,7 +38,7 @@
  <h1 aria-label="Rarebit"><span aria-hidden="true" style="--i:0" class="g">R</span><span aria-hidden="true" style="--i:1" class="g">A</span><span aria-hidden="true" style="--i:2" class="g">R</span><span aria-hidden="true" style="--i:3" class="g">E</span><span aria-hidden="true" style="--i:4">B</span><span aria-hidden="true" style="--i:5">I</span><span aria-hidden="true" style="--i:6">T</span></h1>
  <p class="tag">Trivia where the obvious answer is the worst one.</p>
  <p class="ver0" id="ver0" hidden></p>
- <div class="two"><button class="btn gold big" id="go" hidden></button><a class="btn big pnl" id="pnl" href="admin" hidden></a><a class="btn big pnl ctl" id="ctl" href="control" hidden>CONTROL</a></div>
+ <div class="two"><button class="btn gold big" id="go" hidden></button><a class="btn big pnl" id="pnl" href="admin" hidden></a></div>
  <p class="sm2"><button class="small" id="gdb" type="button">Rarity guide</button><button class="small" id="pnb" type="button">Patch notes</button></p>
  <a class="small" id="guest" href="games" hidden>Play the dailies without an account</a>
  <div class="soc" id="soc"></div>
@@ -90,7 +90,7 @@ function frame(t){
  if(!SEA.still&&Math.random()<dt*4)smoke.push({x:x+48,y:deck-44,l:2});smoke=smoke.filter(s=>(s.l-=dt)>0);
  for(const s of smoke){s.x-=8*dt;s.y-=12*dt;const z=3+(2-s.l)*5|0;R('#f3e6ee',s.x-z/2,s.y-z/2+1,z,Math.max(1,z-2));R('#f3e6ee',s.x-z/2+1,s.y-z/2,Math.max(1,z-2),z)}
 }
-UI.onUser(u=>{const b=$('go');b.hidden=false;b.textContent=!u?(UI.info.beta||{}).on?'LOG IN / JOIN THE BETA':'LOG IN / CREATE ACCOUNT':UI.rank==='owner'?'PLAY':"LET'S GO";b.classList.toggle('long',!u);$('guest').hidden=!!u;$('pnl').hidden=!UI.rank;$('ctl').hidden=!(u&&u.boss);$('pnl').textContent=UI.rank==='owner'?'PANEL':'STAFF PANEL';$('pnl').classList.toggle('sm',UI.rank!=='owner')});
+UI.onUser(u=>{const b=$('go');b.hidden=false;b.textContent=!u?(UI.info.beta||{}).on?'LOG IN / JOIN THE BETA':'LOG IN / CREATE ACCOUNT':UI.rank==='owner'?'PLAY':"LET'S GO";b.classList.toggle('long',!u);$('guest').hidden=!!u;$('pnl').hidden=!UI.rank;$('pnl').textContent=UI.rank==='owner'?'PANEL':'STAFF PANEL';$('pnl').classList.toggle('sm',UI.rank!=='owner')});
 UI.onInfo(i=>{const b=i.beta||{},v=b.on?b.version?'BETA '+b.version:'BETA TEST':b.version?'VERSION '+b.version:'';$('ver0').hidden=!v;$('ver0').textContent=v;if(UI.ready&&!UI.user)$('go').textContent=b.on?'LOG IN / JOIN THE BETA':'LOG IN / CREATE ACCOUNT'});
 $('pnb').onclick=()=>UI.notes();
 const rarRow=(t,worth,what,pic)=>{const li=document.createElement('li'),e=(g,v)=>Object.assign(document.createElement(g),{textContent:v}),b=e('b',t.n);li.style.setProperty('--c',t.c);if(!pic){pic=document.createElement('i')}li.append(pic,b,e('span',worth),e('small',what));return li};
