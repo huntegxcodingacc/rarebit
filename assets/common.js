@@ -3,6 +3,7 @@
 window.UI=(()=>{
 const $=id=>document.getElementById(id);
 document.body.insertAdjacentHTML('beforeend',`<dialog id="pop" aria-labelledby="gt"><form id="gate"><div class="dh"><h2 id="gt">Log in</h2><button type="button" class="btn ic x" aria-label="Close"></button></div>
+ <p id="bn" hidden>Three steps: make your account, type the code we email you, then tell us why you want in.</p>
  <label>Email<input id="em" type="email" autocomplete="email" maxlength="200" required></label>
  <p id="scn" hidden>Do not put your school email unless you are certain you can receive codes.</p>
  <label id="unl" hidden>Username (shows on the leaderboard)<input id="un" autocomplete="nickname" maxlength="24"></label>
@@ -20,7 +21,7 @@ document.body.insertAdjacentHTML('beforeend',`<dialog id="pop" aria-labelledby="
 <dialog id="upd" aria-labelledby="upt"><div class="dh"><h2 id="upt">New version out</h2></div><p>This page is out of date. Reload to keep going. Your progress is saved.</p><div class="row"><button class="btn gold" type="button" id="upb">RELOAD</button></div></dialog>
 <dialog id="sug" aria-labelledby="sgt"><form id="sgf"><div class="dh"><h2 id="sgt">Suggest something</h2><button type="button" class="btn ic x" aria-label="Close"></button></div><label>Topic<input id="sgh" minlength="3" maxlength="60" autocomplete="off" required></label><label>Your idea<textarea id="sgb" rows="5" minlength="10" maxlength="1000" required></textarea></label><p id="sge" role="status"></p><div class="row"><button class="btn gold" id="sgs">SEND IT</button></div></form><div id="sgm" hidden><h3>What you sent</h3><ul class="list cars" id="sgl"></ul></div></dialog>
 <dialog id="vfy" aria-labelledby="vt"><form id="vf"><div class="dh"><h2 id="vt">Check your email</h2><button type="button" class="btn ic x" aria-label="Close"></button></div><p>We sent a code to <b id="vm"></b>. Look in spam too.</p><label>Code<input id="vc" inputmode="numeric" autocomplete="one-time-code" maxlength="12" pattern="[0-9 ]{6,12}" title="The number from the email" required></label><p id="ve" role="alert"></p><div class="row"><button class="btn gold" id="vb">CONFIRM</button><button class="btn" type="button" id="vr">SEND AGAIN</button></div><button class="lk" type="button" id="vx">Wrong email?</button></form></dialog>
-<dialog id="bta" aria-labelledby="btt"><div class="dh"><h2 id="btt">Join the beta</h2><button type="button" class="btn ic x" aria-label="Close"></button></div><form id="btf"><p>Rarebit is in beta, so you need to be accepted before you can make an account.</p><label>Email<input id="bte" type="email" autocomplete="email" maxlength="200" required></label><p>Use the email you want your account on. Do not put your school email unless you are certain you can receive codes.</p><label>Discord username (optional)<input id="btd" maxlength="40" autocomplete="off"></label><label>What will you play on?<select id="btv"><option value="phone">Phone or tablet</option><option value="computer">Computer</option><option value="both">Both</option></select></label><label>Why do you want to test it?<textarea id="btw" rows="4" minlength="20" maxlength="600" required></textarea></label><label class="ck"><input id="btc" type="checkbox" required><span>I am 13 or older, and the owners can read this. <a href="privacy.html" target="_blank">Privacy policy</a></span></label><p class="er" id="btr" role="alert"></p><div class="row"><button class="btn gold" id="bts">APPLY</button></div></form><div id="btm" hidden><p id="btx" role="status"></p><p id="bty"></p><button class="lk" type="button" id="bto">Apply with another email</button></div><div class="row"><button class="btn" type="button" id="btg">I GOT ACCEPTED</button><button class="btn grey" type="button" id="btl">LOG IN</button></div></dialog>
+<dialog id="bta" class="lock" aria-labelledby="btt"><div class="dh"><h2 id="btt">Last step</h2></div><form id="btf"><p>Rarebit is in beta, so an owner has to let you in.</p><label>Discord username (optional)<input id="btd" maxlength="40" autocomplete="off"></label><label>What will you play on?<select id="btv"><option value="phone">Phone or tablet</option><option value="computer">Computer</option><option value="both">Both</option></select></label><label>Why do you want to test it?<textarea id="btw" rows="4" minlength="20" maxlength="600" required></textarea></label><p class="er" id="btr" role="alert"></p><div class="row"><button class="btn gold" id="bts">APPLY</button></div></form><div id="btm" hidden><p id="btx" role="status"></p><p id="bty"></p><p>You can log out and play the dailies without an account.</p></div><div class="row"><button class="btn grey lo" type="button">LOG OUT</button></div></dialog>
 <dialog id="npw"><form id="npf"><div class="dh"><h2>New password</h2><button type="button" class="btn ic x" aria-label="Close"></button></div><label>New password<input id="np" type="password" autocomplete="new-password" minlength="8" maxlength="200" required></label><p id="ne" role="alert"></p><div class="row"><button class="btn gold">SAVE IT</button></div></form></dialog>`);
 const IC={
  on:['.....#......','....##..#...','...###...#..','######.#..#.','######..#.#.','######..#.#.','######..#.#.','######.#..#.','...###...#..','....##..#...','.....#......'],
@@ -55,19 +56,15 @@ if($('snd'))$('snd').onclick=()=>{mute=!mute;try{localStorage.setItem('site-mute
 const RANK=u=>u&&u.role?u.role==='owner'?'owner':'staff':'';
 let user=null,ready=false,signing=false,working=false,subs=[];
 const ui={icon,beep,summary:()=>'',beforeLogout(){},get user(){return user},get ready(){return ready},get rank(){return RANK(user)},busy:()=>false,game:()=>'',info:{},onInfo(f){infoF.push(f);f(ui.info)},loadInfo:()=>loadInfo(),notes,suggest,boss,onUser(f){subs.push(f);if(ready)f(user)},openLogin};
-function gateUI(){$('gt').textContent=signing?'Make an account':'Log in';$('gb').textContent=signing?'MAKE ACCOUNT':'LOG IN';gsText();$('unl').hidden=$('scn').hidden=!signing;signing?$('em').setAttribute('aria-describedby','scn'):$('em').removeAttribute('aria-describedby');$('un').required=$('age').required=signing;$('agel').hidden=!signing;$('fg').hidden=signing||!API.cloud;$('pw').autocomplete=signing?'new-password':'current-password';$('ge').textContent=''}
-const beta=()=>!!(API.beta&&info.beta&&info.beta.on),ticket=()=>keep('beta-ticket');
-const gsText=()=>{$('gs').textContent=signing?'I HAVE ONE':beta()?ticket()?'MY APPLICATION':'JOIN THE BETA':'MAKE AN ACCOUNT'};
+function gateUI(){$('gb').textContent=signing?'MAKE ACCOUNT':'LOG IN';gsText();$('unl').hidden=$('scn').hidden=!signing;signing?$('em').setAttribute('aria-describedby','scn'):$('em').removeAttribute('aria-describedby');$('un').required=$('age').required=signing;$('agel').hidden=!signing;$('fg').hidden=signing||!API.cloud;$('pw').autocomplete=signing?'new-password':'current-password';$('ge').textContent=''}
+const beta=()=>!!(info.beta&&info.beta.on);
+const gsText=()=>{$('gs').textContent=signing?'I HAVE ONE':beta()?'JOIN THE BETA':'MAKE AN ACCOUNT';$('bn').hidden=!(signing&&beta());$('gt').textContent=!signing?'Log in':beta()?'Join the beta':'Make an account'};
 function openLogin(){gsText();if(!$('pop').open){$('ge').textContent='';$('pop').showModal();$('em').focus()}}
 function setUser(u){user=u;ready=true;banNote();document.body.dataset.rank=RANK(u);if(u&&$('pop').open)$('pop').close();$('pw').value='';const w=$('who');if(w){w.classList.toggle('gold',!u);w.classList.toggle('grey',!!u);w.title=u?'Logged in as '+u.name:'Log in';let t=document.getElementById('rk');if(t)t.remove();if(RANK(u)&&document.body.classList.contains('site')){t=document.createElement('a');t.id='rk';t.className='btn rk';t.href='admin.html';t.textContent=RANK(u)==='owner'?'OWNER':'STAFF';t.title='Open the panel';w.before(t)}}bossOff();subs.forEach(f=>f(u))}
-$('gs').onclick=()=>{if(!signing&&beta())return openBeta();signing=!signing;gateUI();$('em').focus()};
+$('gs').onclick=()=>{signing=!signing;gateUI();$('em').focus()};
 // ---------- beta applications ----------
-async function openBeta(){$('pop').close();$('btr').textContent='';$('btf').hidden=false;$('btm').hidden=true;$('btg').hidden=false;$('btg').className='btn';$('btg').textContent='I GOT ACCEPTED';if(!$('bta').open)$('bta').showModal();const t=ticket();if(!t)return;
- try{const a=await API.beta.mine(t);if(!a){keep('beta-ticket',null);return}if(ticket()===t)drawBeta(a)}catch(e){$('btr').textContent=e.message}}
-function drawBeta(a){$('btf').hidden=true;$('btm').hidden=false;const ok=a.status==='accepted';$('btx').textContent=ok?a.joined?'You already made your account. Log in with it.':'You are in! Make your account now.':a.status==='declined'?'Not this time. You can make an account once the full version is out.':'Sent. An owner still has to read it. Come back here to check.';$('bty').textContent=(a.reply?'They said: '+a.reply+' ':'')+'You applied with '+a.email+'.';$('btg').className='btn gold';$('btg').textContent='MAKE ACCOUNT';$('btg').hidden=!ok||!!a.joined;if(ok)$('em').value=a.email}
-$('btf').onsubmit=async e=>{e.preventDefault();if($('bts').disabled)return;$('bts').disabled=true;$('btr').textContent='One sec…';try{const m=$('bte').value.trim().toLowerCase();keep('beta-ticket',await API.beta.apply(m,$('btd').value,$('btv').value,$('btw').value));$('btf').reset();$('btr').textContent='';drawBeta({status:'open',email:m,reply:''})}catch(x){$('btr').textContent=x.message}$('bts').disabled=false};
-$('bto').onclick=()=>{keep('beta-ticket',null);openBeta()};
-$('btg').onclick=()=>{$('bta').close();signing=true;gateUI();openLogin()};$('btl').onclick=()=>{$('bta').close();signing=false;gateUI();openLogin()};
+function drawBeta(){const a=user&&user.beta;if(!a)return;const f=a.status==='apply';$('btf').hidden=!f;$('btm').hidden=f;$('btt').textContent=f?'Last step':a.status==='declined'?'Not this time':'Sent';$('btx').textContent=a.status==='declined'?'You did not get into the beta. This account unlocks by itself once the full version is out.':'An owner still has to read your application. This goes away by itself once you are in.';$('bty').hidden=!a.reply;$('bty').textContent='They said: '+a.reply}
+$('btf').onsubmit=async e=>{e.preventDefault();if($('bts').disabled)return;$('bts').disabled=true;$('btr').textContent='One sec…';try{await API.betaApply($('btd').value,$('btv').value,$('btw').value);$('btf').reset();$('btr').textContent='';gate()}catch(x){$('btr').textContent=x.message}$('bts').disabled=false};
 $('gate').onsubmit=async e=>{e.preventDefault();if(working)return;working=true;$('gb').disabled=$('gs').disabled=true;$('ge').textContent='One sec…';
  try{if(signing&&info.signups===false)throw Error('New accounts are closed right now.');const f={email:$('em').value,name:$('un').value,password:$('pw').value},u=await(signing?API.signup(f):API.login(f));signing=false;gateUI();setUser(u)}catch(err){if(err.verify)askCode(err.verify,$('pw').value);else $('ge').textContent=err.message||'That did not work. Try again.'}
  working=false;$('gb').disabled=$('gs').disabled=false};
@@ -102,11 +99,11 @@ function boss(g){
 function fill(){const v=bg.get(),f=bx.querySelector('form');if(!v)return;for(const k of['round','score','time','next'])if(!f[k].dataset.mine&&document.activeElement!==f[k])f[k].value=v[k];bx.querySelector('.rn').textContent=v.most===7?'Round (1 to 7)':'Answers so far'}
 // ---------- things that block the site: bans, agreeing to the rules, verifying an email ----------
 // The database checks all of this too. These popups only explain it.
-const LEGALPAGE=/(rules|terms|privacy)(\.html)?$/.test(location.pathname),LOCKS=['cls','ban','agr','ver'];
+const LEGALPAGE=/(rules|terms|privacy)(\.html)?$/.test(location.pathname),LOCKS=['cls','ban','agr','ver','bta'];
 // ---------- switches from the control room ----------
 let info={},infoF=[],stamp;try{info=JSON.parse(localStorage.getItem('site-info'))||{}}catch(e){}
 if(!API.site)info={};
-function useInfo(i){info=i||{};ui.info=info;gsText();if(!beta()&&$('bta').open)$('bta').close();const b=info.banner,on=!!(b&&b.on&&b.text);let e=$('bnr');if(!e&&on){e=document.createElement('p');e.id='bnr';e.setAttribute('role','status');document.querySelector('header').after(e)}if(e){e.hidden=!on;e.textContent=on?b.text:''}for(const f of infoF)f(info)}
+function useInfo(i){info=i||{};ui.info=info;gsText();const b=info.banner,on=!!(b&&b.on&&b.text);let e=$('bnr');if(!e&&on){e=document.createElement('p');e.id='bnr';e.setAttribute('role','status');document.querySelector('header').after(e)}if(e){e.hidden=!on;e.textContent=on?b.text:''}for(const f of infoF)f(info)}
 const loadInfo=()=>{if(API.site)API.site().then(i=>{useInfo(i);const n=i.reload||0;if(stamp===undefined)stamp=n;else if(n!==stamp&&!stale)stale='r'+n}).catch(()=>{})};
 const shut=()=>{const g=ui.game?ui.game():'';if(user&&user.boss)return'';if(info.closed&&info.closed.on&&!RANK(user))return'all';return g&&(info.off||[]).includes(g)?'game':''};
 $('cll').onclick=()=>{$('cls').close();signing=false;gateUI();openLogin()};$('cls').addEventListener('cancel',e=>e.preventDefault());
@@ -122,12 +119,12 @@ function noted(){try{const n=JSON.parse(keep('ban-note'));if(!n)return null;if(n
 const softKey=b=>b.at+(b.appeal?b.appeal.status:'');
 function need(){if(LEGALPAGE)return'';const z=shut();if(z){if($('pop').open||$('vfy').open)return'';$('clt').textContent=z==='all'?'Closed right now':'This game is off';$('clp').textContent=z==='all'?info.closed.text||'The site is closed for a bit. Come back soon.':'It is switched off for now. Try another one.';$('clg').hidden=z==='all';$('cll').hidden=z!=='all'||!!user;return'cls'}if(!user)return noted()&&!$('pop').open&&!$('vfy').open?'ban':'';const b=user.ban;
  if(b&&b.until&&new Date(b.until)<new Date()){user.ban=null;user.banned=false;banNote();API.recheck();return''}
- if(offSite(b))return'ban';if(!free())return $('agr').open?'agr':$('ver').open?'ver':'';
- if(!user.agreed)return API.agree?'agr':'';if(user.verify||wantVer&&user.verified===false)return'ver';wantVer=false;
+ if(offSite(b))return'ban';if(!free())return $('agr').open?'agr':$('ver').open?'ver':$('bta').open?'bta':'';
+ if(!user.agreed)return API.agree?'agr':'';if(user.verify||wantVer&&user.verified===false)return'ver';wantVer=false;if(user.beta)return'bta';
  return b&&b.kind&&keep('soft-seen',undefined,sessionStorage)!==softKey(b)?'ban':''}
 function gate(){const n=need();for(const k of LOCKS)if(k!==n&&$(k).open)$(k).close();if(!n)return false;
  if(!$(n).open){document.querySelectorAll('dialog[open]').forEach(d=>{if(d.id!=='upd')d.close()});if(n==='ver'){$('vem').textContent=user.email;$('vee').textContent='';$('vecx').hidden=$('velo').hidden=$('veh').hidden=false;if(user.verify)$('vecx').hidden=true;else $('velo').hidden=$('veh').hidden=true}if(n==='ban')drawnBan='';$(n).showModal()}
- if(n==='ban')drawBan();return true}
+ if(n==='ban')drawBan();if(n==='bta')drawBeta();return true}
 const dayt=t=>new Date(t).toLocaleString('en-US',{month:'long',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'});
 const span=t=>{let m=Math.max(1,Math.ceil((new Date(t)-Date.now())/60000));const d=m/1440|0,h=(m%1440)/60|0;return d?d+(d===1?' day':' days')+(h&&d<7?' '+h+' h':''):h?h+' h '+m%60+' min':m+' min'};
 function drawBan(){const b=user?user.ban:noted();if(!b)return;const k=JSON.stringify([b,!!user,b.until?span(b.until):'']);if(k===drawnBan)return;drawnBan=k;const site=offSite(b),a=b.appeal;
@@ -153,7 +150,7 @@ function notes(){if($('acct').open)$('acct').close();$('pnl2').replaceChildren(.
  if(!$('pn').open)$('pn').showModal();$('pn').scrollTop=0;if(NL[0])try{localStorage.setItem('notes-seen',NL[0].id)}catch(e){}}
 $('pgo').onclick=notes;$('pno').onclick=()=>$('pn').close();$('pgo').hidden=!NL.length;
 // ---------- version check: an old page has to reload, but never in the middle of a question ----------
-const VERSION='7f5603333c';
+const VERSION='c479c070b6';
 const free=()=>{try{return!ui.busy()}catch(e){return true}},quietNow=()=>free()&&!document.querySelector('dialog[open]');
 
 async function check(){if(stale||!VERSION||!/^http/.test(location.protocol))return;try{const r=await fetch('assets/version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;

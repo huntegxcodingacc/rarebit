@@ -79,7 +79,7 @@ async function flush(){clearTimeout(timer);timer=0;if(!me||!read('save-dirty-'+m
 // the version of the rules, terms and privacy policy everybody has to agree to. Change it and everybody gets asked again
 const LEGAL='2026-12-18';
 let want=LEGAL,onStatus=null;try{want=JSON.parse(localStorage.getItem('site-info')).legal||LEGAL}catch(e){}
-const shape=s=>({role:s.role||'',banned:!!s.banned,reason:s.reason||'',ban:s.ban||null,agreed:s.agreed===undefined||s.agreed.includes(want),verified:s.verified,verify:!!s.verify,boss:!!s.boss,out:!!s.out,message:s.message||null});
+const shape=s=>({role:s.role||'',banned:!!s.banned,reason:s.reason||'',ban:s.ban||null,agreed:s.agreed===undefined||s.agreed.includes(want),verified:s.verified,verify:!!s.verify,boss:!!s.boss,out:!!s.out,message:s.message||null,beta:s.beta||null});
 async function status(){const s=await rpc('my_status')||{};if(s.verified===false&&await rpc('verify_me').catch(()=>false))Object.assign(s,await rpc('my_status'));return s}
 async function recheck(){if(!me)return;const id=me.id;try{const s=await status();if(me&&me.id===id){Object.assign(me,shape(s));if(s.name)me.name=s.name;if(onStatus)onStatus()}}catch(e){}}
 // one line in the owner's log per visit, with a rough place (region and country)
@@ -90,9 +90,11 @@ let heard=[],heardT=0;
 const hear=()=>{clearTimeout(heardT);heardT=0;const a=heard.splice(0,40);return me&&a.length?rpc('log_answers',{p_items:a}).catch(()=>{}):Promise.resolve()};
 async function enter(u){let s=null;try{s=await status()}catch(e){}s=s||{};if(!s.name)try{s.name=await rpc('my_name')}catch(e){}me={id:u.id,email:u.email,name:s.name||(u.user_metadata||{}).name||'Player',...shape(s)};arrive();try{await pull(me.id)}catch(e){}return me}
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')},home=()=>new URL('index.html',location.href).href.split('#')[0];
+// can anybody get mail at that address? Only says no when it is sure. The code is the real proof
+async function realMail(email){try{const r=await fetch('api/mail?d='+encodeURIComponent(email.split('@')[1]||''),{signal:AbortSignal.timeout(5000)});return!r.ok||(await r.json()).ok!==false}catch(e){return true}}
 const api={
  cloud:true,
- async signup(f){f=clean(f);check(f);if(!await rpc('beta_ok',{p_email:f.email}))throw Object.assign(Error('That email is not accepted yet. Apply first, or use the email you applied with.'),{beta:true});if(!await rpc('name_free',{p_name:f.name}))throw Error('That username is taken. If it is yours, log in instead.');
+ async signup(f){f=clean(f);check(f);if(!await realMail(f.email))throw Error('Nobody can get mail at '+f.email.split('@')[1]+'. Check the spelling, or use a real email.');if(!await rpc('name_free',{p_name:f.name}))throw Error('That username is taken. If it is yours, log in instead.');
   const{data,error}=await(await client).auth.signUp({email:f.email,password:f.password,options:{data:{name:f.name,agreed:want},emailRedirectTo:home()}});if(error)throw Error(say(error));
   if(data.session)return enter(data.user);
   if(data.user&&data.user.identities&&!data.user.identities.length)throw Error('That email already has an account. Log in instead.');
@@ -111,7 +113,7 @@ const api={
  async postScore(game,r){await rpc('post_score',{p_game:game==='fathom'?r.pack:game,p_best:r.best,p_answers:r.cars,p_day:r.day||null,p_score:r.dworth,p_count:r.dcars})},
  // what is on screen right now, for staff watching. At most one a second, and a ping so they show as online
  async site(){const i=await rpc('site_info');try{localStorage.setItem('site-info',JSON.stringify(i))}catch(e){}const w=i.legal||LEGAL;if(w!==want){want=w;recheck()}return i},
- beta:{apply:(e,d,v,w)=>rpc('beta_apply',{p_email:e,p_discord:d,p_device:v,p_why:w}),mine:t=>rpc('beta_mine',{p_ticket:t})},
+ betaApply:async(d,v,w)=>{await rpc('beta_apply',{p_discord:d,p_device:v,p_why:w});await recheck()},
  readMessage:id=>rpc('read_message',{p_id:id}),
  boss:{room:()=>rpc('boss_room'),set:(k,v)=>rpc('boss_set',{p_key:k,p_value:v}),tweak:(game,prompt,answer,also,tier,kind)=>rpc('boss_tweak',{p_game:game,p_prompt:prompt,p_answer:answer,p_also:also,p_tier:tier,p_kind:kind}),untweak:id=>rpc('boss_untweak',{p_id:id}),message:(id,t)=>rpc('boss_message',{p_id:id,p_text:t}),kick:id=>rpc('boss_kick',{p_id:id}),remove:id=>rpc('boss_delete_user',{p_id:id}),wipe:w=>rpc('boss_wipe',{p_what:w}),backup:()=>rpc('boss_backup'),release:v=>rpc('boss_release',{p_version:v})},
  onStatus(f){onStatus=f},recheck,

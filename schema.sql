@@ -260,7 +260,6 @@ create or replace function public.new_user() returns trigger
 language plpgsql security definer set search_path = '' as $$
 begin
   if public.setting('signups') = 'false'::jsonb then raise exception 'sign ups are closed'; end if;
-  if not public.beta_ok(new.email) then raise exception 'beta testers only'; end if;
   -- someone who never confirmed their email does not get to sit on a username for more than a day
   update public.profiles p set name = 'unverified-' || left(p.id::text, 8)
   where lower(p.name) = lower(btrim(new.raw_user_meta_data->>'name'))
@@ -268,7 +267,6 @@ begin
   insert into public.profiles (id, name)
   values (new.id, left(btrim(regexp_replace(coalesce(new.raw_user_meta_data->>'name', ''), '\s+', ' ', 'g')), 24));
   insert into public.events (user_id, kind, detail) values (new.id, 'signup', coalesce(new.email, ''));
-  update public.applications set user_id = new.id where lower(email) = lower(new.email);
   if new.raw_user_meta_data->>'agreed' ~ '^[0-9-]{4,20}$' then
     insert into public.agreements (user_id, version) values (new.id, new.raw_user_meta_data->>'agreed') on conflict do nothing;
   end if;
@@ -311,11 +309,49 @@ language sql stable security definer set search_path = '' as $$
     and not exists (select 1 from public.verified where user_id = p_id)
     and not exists (select 1 from public.staff where user_id = p_id and role = 'owner');
 $$;
+-- ---------- beta test ----------
+-- While the beta setting is on, a new account is locked until its email is proven and an owner accepts its application.
+-- Accounts from before the beta started are not locked. must_be_ok() checks it.
+create table if not exists public.applications (
+  id bigint generated always as identity primary key,
+  ticket uuid not null default gen_random_uuid() unique,
+  email text not null,
+  discord text not null default '',
+  device text not null check (device in ('phone', 'computer', 'both')),
+  why text not null,
+  status text not null default 'open' check (status in ('open', 'accepted', 'declined')),
+  reply text not null default '',
+  ip text not null default '',
+  at timestamptz not null default now(),
+  done_by uuid references public.profiles on delete set null,
+  done_at timestamptz,
+  user_id uuid references auth.users on delete cascade
+);
+create unique index if not exists applications_email on public.applications (lower(email));
+create index if not exists applications_list on public.applications (status, at);
+create index if not exists applications_user on public.applications (user_id);
+create index if not exists applications_done on public.applications (done_by);
+alter table public.applications enable row level security;
+revoke all on public.applications from anon, authenticated;
+drop function if exists public.beta_ok(text), public.beta_apply(text, text, text, text), public.beta_mine(uuid);
+
+create or replace function public.beta_on() returns boolean
+language sql stable security definer set search_path = '' as $$ select coalesce((public.setting('beta') ->> 'on')::boolean, false); $$;
+
+create or replace function public.needs_beta(p_id uuid) returns boolean
+language sql stable security definer set search_path = '' as $$
+  select public.beta_on()
+    and exists (select 1 from auth.users u where u.id = p_id and u.created_at >= coalesce((public.setting('beta') ->> 'since')::timestamptz, '-infinity'))
+    and not exists (select 1 from public.staff where user_id = p_id)
+    and not exists (select 1 from public.applications where user_id = p_id and status = 'accepted');
+$$;
+
 create or replace function public.must_be_ok() returns void
 language plpgsql stable security definer set search_path = '' as $$
 begin
   if not exists (select 1 from public.agreements where user_id = auth.uid()) then raise exception 'Agree to the rules first. Refresh the page.'; end if;
   if public.needs_verify(auth.uid()) then raise exception 'Verify your email first.'; end if;
+  if public.needs_beta(auth.uid()) then raise exception 'This account is not in the beta yet.'; end if;
   if public.shut() then raise exception 'The site is closed right now.'; end if;
 end $$;
 -- closed for everybody but the people who run it
@@ -449,7 +485,8 @@ language sql stable security definer set search_path = '' as $$
     'ban', case when b.user_id is not null then jsonb_build_object('kind', b.kind, 'until', b.until, 'reason', b.reason, 'at', b.created_at,
       'appeal', (select jsonb_build_object('body', a.body, 'reply', a.reply, 'status', a.status) from public.appeals a where a.user_id = p.id and a.ban_at = b.created_at)) end,
     'agreed', coalesce((select jsonb_agg(g.version) from public.agreements g where g.user_id = p.id), '[]'::jsonb),
-    'verified', exists (select 1 from public.verified v where v.user_id = p.id), 'verify', public.needs_verify(p.id),
+    'verified', exists (select 1 from public.verified v where v.user_id = p.id), 'verify', public.needs_verify(p.id) or (public.needs_beta(p.id) and not exists (select 1 from public.verified v where v.user_id = p.id)),
+    'beta', case when public.needs_beta(p.id) then coalesce((select jsonb_build_object('status', a.status, 'reply', a.reply) from public.applications a where a.user_id = p.id), '{"status": "apply"}'::jsonb) end,
     'boss', exists (select 1 from public.boss h where h.user_id = p.id),
     'out', coalesce(coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb ->> 'session_id', '') <> ''
       and not exists (select 1 from auth.sessions x where x.user_id = p.id and x.id::text = coalesce(nullif(current_setting('request.jwt.claims', true), ''), '{}')::jsonb ->> 'session_id'),
@@ -1061,7 +1098,7 @@ begin
   if auth.uid() is null or public.staff_rank(auth.uid()) < 1 then raise exception 'Staff only.'; end if;
   return jsonb_build_object('ideas', (select count(*) from public.suggestions where status = case when public.staff_rank(auth.uid()) >= 2 then 'requested' else 'new' end),
     'bans', (select count(*) from public.ban_requests where status = 'open'), 'appeals', (select count(*) from public.appeals where status = 'open'),
-    'beta', case when public.staff_rank(auth.uid()) >= 2 then (select count(*) from public.applications where status = 'open') else 0 end);
+    'beta', case when public.staff_rank(auth.uid()) >= 2 then (select count(*) from public.applications where status = 'open' and user_id is not null) else 0 end);
 end $$;
 
 -- ---------- the control room. One account only ----------
@@ -1256,66 +1293,24 @@ end $$;
 revoke execute on function public.owner_codes_work() from public, anon, authenticated;
 grant execute on function public.owner_codes_work() to authenticated;
 
--- ---------- beta test ----------
--- While the beta setting is on, only emails with an accepted application can make an account. new_user() checks it.
-create table if not exists public.applications (
-  id bigint generated always as identity primary key,
-  ticket uuid not null default gen_random_uuid() unique,
-  email text not null,
-  discord text not null default '',
-  device text not null check (device in ('phone', 'computer', 'both')),
-  why text not null,
-  status text not null default 'open' check (status in ('open', 'accepted', 'declined')),
-  reply text not null default '',
-  ip text not null default '',
-  at timestamptz not null default now(),
-  done_by uuid references public.profiles on delete set null,
-  done_at timestamptz,
-  user_id uuid references auth.users on delete cascade
-);
-create unique index if not exists applications_email on public.applications (lower(email));
-create index if not exists applications_list on public.applications (status, at);
-create index if not exists applications_ip on public.applications (ip, at);
-create index if not exists applications_user on public.applications (user_id);
-create index if not exists applications_done on public.applications (done_by);
-alter table public.applications enable row level security;
-revoke all on public.applications from anon, authenticated;
-
-create or replace function public.beta_on() returns boolean
-language sql stable security definer set search_path = '' as $$ select coalesce((public.setting('beta') ->> 'on')::boolean, false); $$;
-
-create or replace function public.beta_ok(p_email text) returns boolean
-language sql stable security definer set search_path = '' as $$
-  select not public.beta_on() or exists (select 1 from public.applications where lower(email) = lower(btrim(p_email)) and status = 'accepted');
-$$;
-
--- gives back a ticket only that browser has, so nobody can look up somebody else's application
-create or replace function public.beta_apply(p_email text, p_discord text, p_device text, p_why text) returns uuid
+-- ---------- beta applications ----------
+create or replace function public.beta_apply(p_discord text, p_device text, p_why text) returns void
 language plpgsql security definer set search_path = '' as $$
-declare
-  h jsonb := coalesce(nullif(current_setting('request.headers', true), ''), '{}')::jsonb;
-  mail text := lower(btrim(coalesce(p_email, ''))); tag text := btrim(coalesce(p_discord, '')); txt text := btrim(coalesce(p_why, '')); addr text; t uuid;
+declare tag text := btrim(coalesce(p_discord, '')); txt text := btrim(coalesce(p_why, '')); mail text;
 begin
-  if public.setting('signups') = 'false'::jsonb then raise exception 'Applications are closed right now.'; end if;
-  if not public.beta_on() then raise exception 'The beta is over. You can just make an account now.'; end if;
-  if mail !~ '^[^@\s]+@[^@\s]+\.[^@\s]+$' or char_length(mail) > 200 then raise exception 'That email does not look real.'; end if;
+  if auth.uid() is null then raise exception 'Log in first.'; end if;
+  if not public.needs_beta(auth.uid()) then raise exception 'You do not need to apply. Refresh the page.'; end if;
+  if not exists (select 1 from public.verified where user_id = auth.uid()) then raise exception 'Verify your email first.'; end if;
+  if public.off_site(auth.uid()) then raise exception 'This account is banned.'; end if;
   if char_length(tag) > 40 then raise exception 'That Discord name is too long.'; end if;
   if coalesce(p_device, '') not in ('phone', 'computer', 'both') then raise exception 'Pick what you will play on.'; end if;
   if char_length(txt) not between 20 and 600 then raise exception 'Write 20 to 600 characters about why you want in.'; end if;
-  if exists (select 1 from auth.users where lower(email) = mail) then raise exception 'That email already has an account. Log in instead.'; end if;
-  if exists (select 1 from public.applications where lower(email) = mail) then raise exception 'That email already applied. If you got accepted, make your account with it.'; end if;
-  addr := left(coalesce(h ->> 'cf-connecting-ip', split_part(h ->> 'x-forwarded-for', ',', 1), ''), 60);
-  if addr <> '' and (select count(*) from public.applications where ip = addr and at > now() - interval '1 day') >= 20 then raise exception 'Too many applications from your internet today. Try again tomorrow.'; end if;
-  if (select count(*) from public.applications where status = 'open') >= 5000 then raise exception 'Too many people are waiting right now. Try again later.'; end if;
-  insert into public.applications (email, discord, device, why, ip) values (mail, tag, p_device, txt, addr) returning ticket into t;
-  return t;
-exception when unique_violation then raise exception 'That email already applied. If you got accepted, make your account with it.';
+  if exists (select 1 from public.applications where user_id = auth.uid()) then raise exception 'You already applied.'; end if;
+  select lower(email) into mail from auth.users where id = auth.uid();
+  insert into public.applications (email, discord, device, why, user_id) values (mail, tag, p_device, txt, auth.uid())
+  on conflict (lower(email)) do update set discord = excluded.discord, device = excluded.device, why = excluded.why, user_id = excluded.user_id, status = 'open', reply = '', at = now()
+    where public.applications.user_id is null;
 end $$;
-
-create or replace function public.beta_mine(p_ticket uuid) returns jsonb
-language sql stable security definer set search_path = '' as $$
-  select jsonb_build_object('email', email, 'status', status, 'reply', reply, 'joined', user_id is not null) from public.applications where ticket = p_ticket;
-$$;
 
 create or replace function public.owner_beta(p_show text, p_search text, p_before timestamptz) returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
@@ -1324,8 +1319,8 @@ begin
   if auth.uid() is null or public.staff_rank(auth.uid()) < 2 then raise exception 'Owners only.'; end if;
   return (select coalesce(jsonb_agg(to_jsonb(t) order by t.at desc), '[]'::jsonb) from (
     select a.id, a.email, a.discord, a.device, a.why, a.status, a.reply, a.at, a.user_id as player, p.name, d.name as done
-    from public.applications a left join public.profiles p on p.id = a.user_id left join public.profiles d on d.id = a.done_by
-    where a.status = p_show and (p_before is null or a.at < p_before) and (who = '' or position(who in lower(a.email)) > 0 or position(who in lower(a.discord)) > 0)
+    from public.applications a join public.profiles p on p.id = a.user_id left join public.profiles d on d.id = a.done_by
+    where a.status = p_show and (p_before is null or a.at < p_before) and (who = '' or position(who in lower(a.email)) > 0 or position(who in lower(a.discord)) > 0 or position(who in lower(p.name)) > 0)
     order by a.at desc limit 51) t);
 end $$;
 
@@ -1335,30 +1330,31 @@ declare a public.applications;
 begin
   if auth.uid() is null or public.staff_rank(auth.uid()) < 2 then raise exception 'Owners only.'; end if;
   if p_yes is null or char_length(btrim(coalesce(p_reply, ''))) > 300 then raise exception 'Replies are 300 characters at most.'; end if;
-  select * into a from public.applications where id = p_id for update;
+  select * into a from public.applications where id = p_id and user_id is not null for update;
   if not found then raise exception 'That application is gone.'; end if;
-  if a.user_id is not null then raise exception 'They already made an account. Ban them instead.'; end if;
   update public.applications set status = case when p_yes then 'accepted' else 'declined' end, reply = case when p_yes then '' else btrim(coalesce(p_reply, '')) end, done_by = auth.uid(), done_at = now() where id = p_id;
-  insert into public.mod_log (actor, action, detail) values (auth.uid(), case when p_yes then 'accepted a beta application' else 'declined a beta application' end, left(a.email, 200));
+  insert into public.mod_log (actor, target, action) values (auth.uid(), a.user_id, case when p_yes then 'accepted the beta application' else 'declined the beta application' end);
+  perform realtime.send('{}'::jsonb, 'status', 'play:' || a.user_id, true);
 end $$;
 
--- the release button. A version opens sign ups for everybody, null goes back to applications
+-- the release button. A version unlocks everybody, null goes back to applications for accounts made from then on
 create or replace function public.boss_release(p_version text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare v text := btrim(coalesce(p_version, ''));
 begin
   perform public.boss_only();
   if p_version is null then
-    insert into public.settings (key, value) values ('beta', '{"on": true}') on conflict (key) do update set value = public.settings.value || '{"on": true}'::jsonb;
+    if public.beta_on() then raise exception 'It is already in beta.'; end if;
+    insert into public.settings (key, value) values ('beta', jsonb_build_object('on', true, 'since', now()))
+      on conflict (key) do update set value = public.settings.value || jsonb_build_object('on', true, 'since', now());
   else
     if v !~ '^[A-Za-z0-9][A-Za-z0-9 ._-]{0,19}$' then raise exception 'Type a version like 1.0. Letters, numbers, dots and dashes, 20 at most.'; end if;
     insert into public.settings (key, value) values ('beta', jsonb_build_object('on', false, 'version', v, 'at', now())) on conflict (key) do update set value = excluded.value;
   end if;
   insert into public.mod_log (actor, action, detail) values (auth.uid(), case when p_version is null then 'went back to beta' else 'released the site' end, v);
 end $$;
-revoke execute on function public.beta_on(), public.beta_ok(text), public.beta_apply(text, text, text, text), public.beta_mine(uuid), public.owner_beta(text, text, timestamptz),
+revoke execute on function public.beta_on(), public.needs_beta(uuid), public.beta_apply(text, text, text), public.owner_beta(text, text, timestamptz),
   public.owner_answer_beta(bigint, boolean, text), public.boss_release(text) from public, anon, authenticated;
-grant execute on function public.beta_ok(text), public.beta_apply(text, text, text, text), public.beta_mine(uuid) to anon, authenticated;
-grant execute on function public.owner_beta(text, text, timestamptz), public.owner_answer_beta(bigint, boolean, text), public.boss_release(text) to authenticated;
+grant execute on function public.beta_apply(text, text, text), public.owner_beta(text, text, timestamptz), public.owner_answer_beta(bigint, boolean, text), public.boss_release(text) to authenticated;
 -- starts in beta. Does nothing if you already released
-insert into public.settings (key, value) values ('beta', '{"on": true}') on conflict do nothing;
+insert into public.settings (key, value) values ('beta', jsonb_build_object('on', true, 'since', now())) on conflict do nothing;
