@@ -1,7 +1,7 @@
 // Serves /assets/notes.js: the notes that came with the site plus whatever was changed in the control room.
 // The key is the public one, the same as in assets/config.js.
 const base = require('./_notes.js');
-const DB = process.env.RAREBIT_DB || 'https://izifpzabzjulijswplbx.supabase.co', KEY = 'sb_publishable_';
+const DB = process.env.RAREBIT_DB || 'https://izifpzabzjulijswplbx.supabase.co', KEY = 'sb_publishable_wBWzN_c8h6BXofdrdZ72ng_aTxu7jOH';
 
 module.exports = async (req, res) => {
   res.setHeader('Content-Type', 'text/javascript; charset=utf-8');
