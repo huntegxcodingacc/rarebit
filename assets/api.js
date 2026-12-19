@@ -115,7 +115,7 @@ const api={
  async site(){const i=await rpc('site_info');try{localStorage.setItem('site-info',JSON.stringify(i))}catch(e){}const w=i.legal||LEGAL;if(w!==want){want=w;recheck()}return i},
  betaApply:async(d,v,w)=>{await rpc('beta_apply',{p_discord:d,p_device:v,p_why:w});await recheck()},
  readMessage:id=>rpc('read_message',{p_id:id}),
- boss:{room:()=>rpc('boss_room'),set:(k,v)=>rpc('boss_set',{p_key:k,p_value:v}),tweak:(game,prompt,answer,also,tier,kind)=>rpc('boss_tweak',{p_game:game,p_prompt:prompt,p_answer:answer,p_also:also,p_tier:tier,p_kind:kind}),untweak:id=>rpc('boss_untweak',{p_id:id}),message:(id,t)=>rpc('boss_message',{p_id:id,p_text:t}),kick:id=>rpc('boss_kick',{p_id:id}),remove:id=>rpc('boss_delete_user',{p_id:id}),wipe:w=>rpc('boss_wipe',{p_what:w}),backup:()=>rpc('boss_backup'),release:v=>rpc('boss_release',{p_version:v})},
+ boss:{room:()=>rpc('boss_room'),set:(k,v)=>rpc('boss_set',{p_key:k,p_value:v}),tweak:(game,prompt,answer,also,tier,kind)=>rpc('boss_tweak',{p_game:game,p_prompt:prompt,p_answer:answer,p_also:also,p_tier:tier,p_kind:kind}),untweak:id=>rpc('boss_untweak',{p_id:id}),message:(id,t)=>rpc('boss_message',{p_id:id,p_text:t}),kick:id=>rpc('boss_kick',{p_id:id}),remove:id=>rpc('boss_delete_user',{p_id:id}),wipe:w=>rpc('boss_wipe',{p_what:w}),backup:()=>rpc('boss_backup'),version:v=>rpc('boss_version',{p_version:v}),release:v=>rpc('boss_release',{p_version:v})},
  onStatus(f){onStatus=f},recheck,
  async agree(){await rpc('agree',{p_version:want});if(me)me.agreed=true},
  appeal:async t=>{await rpc('send_appeal',{p_body:t});await recheck()},

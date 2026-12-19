@@ -1357,5 +1357,18 @@ end $$;
 revoke execute on function public.beta_on(), public.needs_beta(uuid), public.beta_apply(text, text, text), public.owner_beta(text, text, timestamptz),
   public.owner_answer_beta(bigint, boolean, text), public.boss_release(text) from public, anon, authenticated;
 grant execute on function public.beta_apply(text, text, text), public.owner_beta(text, text, timestamptz), public.owner_answer_beta(bigint, boolean, text), public.boss_release(text) to authenticated;
+-- only the number people see. Does not open or close sign ups
+create or replace function public.boss_version(p_version text) returns void
+language plpgsql security definer set search_path = '' as $$
+declare v text := btrim(coalesce(p_version, ''));
+begin
+  perform public.boss_only();
+  if v !~ '^[A-Za-z0-9][A-Za-z0-9 ._-]{0,19}$' then raise exception 'Type a version like 1.0. Letters, numbers, dots and dashes, 20 at most.'; end if;
+  insert into public.settings (key, value) values ('beta', jsonb_build_object('on', false, 'version', v))
+    on conflict (key) do update set value = public.settings.value || jsonb_build_object('version', v);
+  insert into public.mod_log (actor, action, detail) values (auth.uid(), 'changed the version', v);
+end $$;
+revoke execute on function public.boss_version(text) from public, anon, authenticated;
+grant execute on function public.boss_version(text) to authenticated;
 -- starts in beta. Does nothing if you already released
 insert into public.settings (key, value) values ('beta', jsonb_build_object('on', true, 'since', now())) on conflict do nothing;

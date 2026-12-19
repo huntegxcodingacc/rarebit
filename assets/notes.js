@@ -1,32 +1,32 @@
 // Patch notes. Newest goes on top. A new id makes the popup show once for everybody.
 window.NOTES = [
-  {id: '2026-12-19', date: 'December 19, 2026', list: {
+  {id: '2026-12-19', date: 'Version 1.4, December 19, 2026', list: {
     'NEW': [
       "Holiday themes: Christmas, Valentine's, St. Patrick's, Halloween and Thanksgiving. The whole site changes, even the rabbit.",
     ],
   }},
-  {id: '2026-12-18d', date: 'December 18, 2026, part 4', list: {
+  {id: '2026-12-18d', date: 'Version 1.3, December 18, 2026, part 4', list: {
     'NEW': [
       'Rarebit is in beta. New accounts need an application until the full version is out. Press Join the beta on the front page.',
       'Already have an account? Nothing changes for you.',
       'The privacy page now covers what an application saves.',
     ],
   }},
-  {id: '2026-12-18c', date: 'December 18, 2026, part 3', list: {
+  {id: '2026-12-18c', date: 'Version 1.2, December 18, 2026, part 3', list: {
     'NEW': [
       'Rarity guide on the front page: what every Fathom depth is called, its color and how deep it takes you.',
       'Press Longhaul to see how it works and what every train car is worth.',
       'Rarebit has a logo now. Say hi to the rabbit.',
     ],
   }},
-  {id: '2026-12-18b', date: 'December 18, 2026, part 2', list: {
+  {id: '2026-12-18b', date: 'Version 1.1, December 18, 2026, part 2', list: {
     'NEW': [
       'There are rules, terms and a privacy policy now. Everybody has to agree to them once.',
       'You can verify your email from the Account menu. It may be required later.',
       'If you get banned, a popup tells you why and when it ends, and you can appeal it right there.',
     ],
   }},
-  {id: '2026-12-18', date: 'December 18, 2026', list: {
+  {id: '2026-12-18', date: 'Version 1.0, December 18, 2026', list: {
     'NEW': [
       '2,000 new Fathom prompts, 500 in each game.',
       'Longhaul went from 184 answers to 818.',
