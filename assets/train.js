@@ -19,3 +19,4 @@ const ENG=[0,1].map(f=>mk(62,42,r=>{
  const big=x=>{r(INK,x+2,31,7,11);r(INK,x,33,11,7);r('#d8484a',x+2,32,7,9);r('#d8484a',x+1,33,9,7);r('#7c2430',x+3,34,5,5);r('#ffc24d',x+(f?5:2),f?33:36,f?1:7,f?7:1);r('#ffc24d',x+4,35,3,3)};big(4);big(17);big(30);wheel(r,44,36,f)}));
 return{INK,mk,CW,CH,CARS,ENG};
 })();
+THEME.train(TRAIN);

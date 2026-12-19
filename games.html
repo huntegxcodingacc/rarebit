@@ -10,6 +10,7 @@
 <meta property="og:image" content="https://rarebit-gold.vercel.app/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="assets/ui.css">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")||""}catch(e){}</script>
 <style>.site .tab{min-width:0}
 .vh{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.tap{cursor:pointer}.home{display:inline-flex;align-items:center;gap:10px;color:#fdf3d8;text-decoration:none;font:400 26px/48px Silkscreen,monospace;text-shadow:2px 0 0 var(--ink),-2px 0 0 var(--ink),0 2px 0 var(--ink),0 -2px 0 var(--ink),2px 4px 0 var(--ink),-2px 4px 0 var(--ink)}.home b{font-weight:400;color:var(--amber)}.rar{list-style:none;margin:0 0 18px;padding:6px 14px;background:#0a0912;color:#fdf3d8;box-shadow:inset 0 0 0 3px #2d3050;text-align:left}.rar li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 14px;align-items:center;padding:10px 0;border-top:2px solid #2d3050}.rar li:first-child{border-top:0}.rar b{font:400 19px/1.3 Silkscreen,monospace;color:var(--c)}.rar span{font:400 17px/1.3 Silkscreen,monospace;color:var(--c);white-space:nowrap}.rar small{grid-column:2/-1;font-size:20px}.rar i{width:26px;height:26px;background:var(--c);box-shadow:0 0 0 3px var(--ink),inset -6px -6px 0 rgb(0 0 0/.25),inset 5px 5px 0 rgb(255 255 255/.35)}.rar i,.rar canvas{grid-row:1/3}.rar canvas{width:92px;height:auto;image-rendering:pixelated}
 @media(max-width:460px){.rar li{gap:0 10px}.rar b{font-size:16px}.rar span{font-size:15px}.rar canvas{width:69px}}
@@ -38,6 +39,7 @@
 <script src="assets/api.js"></script>
 <script src="assets/notes.js"></script>
 <script src="assets/common.js"></script>
+<script src="assets/themes.js"></script>
 <script src="assets/sea.js"></script>
 <script src="assets/train.js"></script>
 <script>
@@ -45,7 +47,7 @@
 const ib=document.getElementById("idea");if(API.ideas)ib.onclick=UI.suggest;else ib.hidden=true;
 const $=id=>document.getElementById(id),cv=$('sky'),cx=cv.getContext('2d');let W,H,px;
 const size=()=>{const b=cv.getBoundingClientRect();px=innerWidth<=860?2:Math.max(2,Math.round(b.height/270));W=cv.width=Math.ceil(b.width/px);H=cv.height=Math.ceil(b.height/px);SEA.reset();if(SEA.still)frame(0)};
-const go=()=>{addEventListener('resize',size);size();if(SEA.still)return;let p=0;const l=n=>{requestAnimationFrame(l);if(n-p<33)return;p=n;frame(n/1000)};requestAnimationFrame(l)};
+const go=()=>{addEventListener('resize',size);addEventListener('theme',size);size();if(SEA.still)return;let p=0;const l=n=>{requestAnimationFrame(l);if(n-p<33)return;p=n;frame(n/1000)};requestAnimationFrame(l)};
 const rarRow=(t,worth,what,pic)=>{const li=document.createElement('li'),e=(g,v)=>Object.assign(document.createElement(g),{textContent:v}),b=e('b',t.n);li.style.setProperty('--c',t.c);if(!pic){pic=document.createElement('i')}li.append(pic,b,e('span',worth),e('small',what));return li};
 {const T=[{n:'Gravel hopper',v:10,c:'#9a9daa'},{n:'Boxcar',v:25,c:'#c4603f'},{n:'Tanker',v:50,c:'#4fb6a6'},{n:'Dining car',v:100,c:'#5b8fe0'},{n:'Observation dome',v:200,c:'#b58cf0'},{n:'Gold vault',v:400,c:'#ffc24d'}],R=['The obvious one','Most people know it','Decent pull','Uncommon','Rare','Almost nobody asks'];$('lhr').append(...T.map((t,i)=>rarRow(t,'$'+t.v,R[i],SEA.mk(TRAIN.CW,TRAIN.CARS[i][0].height,(r,x)=>x.drawImage(TRAIN.CARS[i][0],0,0)))));UI.onInfo(i=>{const s=(i.secs||{}).longhaul||90;$('lhs').textContent=(s/60|0)+':'+String(s%60).padStart(2,'0')})}
 const openLH=()=>{$('lhd').showModal();$('lhd').scrollTop=0};
@@ -53,10 +55,10 @@ const art=[];let fr=0;// the little pictures move too, a few frames a second, on
 const frame=t=>{SEA.scene(cx,W,H,PACKS[0],60,t,-200,false);if(++fr%3===0)for(const[c,f]of art){const b=c.getBoundingClientRect();if(b.bottom>0&&b.top<innerHeight)f(t)}};
 const{CARS,ENG,CW,INK}=TRAIN;
 const read=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},d=new Date(),today=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
-const desert=()=>SEA.mk(240,110,(r,x)=>{x.fillStyle=x.createPattern(SEA.dith(['#2f7f9e','#62a8ae','#a9c6a4','#f3c987','#f2a06a'],90),'repeat');x.fillRect(0,0,240,110);
- for(const[a,w,h]of[[14,44,30],[92,60,42],[180,50,26]])for(let y=0;y<h;y++){const s=y<h*.4?0:y<h*.6?4:8;r('#a65a4e',a-s,84-h+y,w+s*2,1);r('#8a453f',a+w*.6|0,84-h+y,w*.4+s|0,1)}
- r('#cf8f58',0,84,240,26);r('#e2ab70',0,84,240,1);r('#d5d8e4',0,91,240,1);r('#5a382c',0,92,240,3);for(let i=0;i<40;i++)r('#b87648',SEA.hash(i)*240|0,97+SEA.hash(i+50)*12|0,4,1);
- const still=x.getImageData(0,0,240,110),f=t=>{x.putImageData(still,0,0);const q=(t*8|0)&1,o=Math.sin(t*.5)*10|0;[5,3,4,1].forEach((k,i)=>x.drawImage(CARS[k][q],168+o-(i+1)*(CW+1),92-CARS[k][0].height));x.drawImage(ENG[q],168+o,92-ENG[0].height);for(let i=0;i<5;i++){const s=(t*.5+i/5)%1,z=3+s*7|0;x.globalAlpha=1-s;r('#fffaf0',216+o-s*34-z/2,48-s*26,z,z)}x.globalAlpha=1};f(1);art.push([x.canvas,f])});
+const desert=()=>{const L=THEME.d&&THEME.d.land.daily,q=(k,v)=>L?L[k]:v;return SEA.mk(240,110,(r,x)=>{x.fillStyle=x.createPattern(SEA.dith(q('sky',['#2f7f9e','#62a8ae','#a9c6a4','#f3c987','#f2a06a']),90),'repeat');x.fillRect(0,0,240,110);
+ for(const[a,w,h]of[[14,44,30],[92,60,42],[180,50,26]])for(let y=0;y<h;y++){const s=y<h*.4?0:y<h*.6?4:8;r(q('far2','#a65a4e'),a-s,84-h+y,w+s*2,1);r(q('mid2','#8a453f'),a+w*.6|0,84-h+y,w*.4+s|0,1)}
+ r(q('g','#cf8f58'),0,84,240,26);r(q('g3','#e2ab70'),0,84,240,1);r('#d5d8e4',0,91,240,1);r('#5a382c',0,92,240,3);for(let i=0;i<40;i++)r(q('g2','#b87648'),SEA.hash(i)*240|0,97+SEA.hash(i+50)*12|0,4,1);
+ const still=x.getImageData(0,0,240,110),f=t=>{x.putImageData(still,0,0);const q=(t*8|0)&1,o=Math.sin(t*.5)*10|0;[5,3,4,1].forEach((k,i)=>x.drawImage(CARS[k][q],168+o-(i+1)*(CW+1),92-CARS[k][0].height));x.drawImage(ENG[q],168+o,92-ENG[0].height);for(let i=0;i<5;i++){const s=(t*.5+i/5)%1,z=3+s*7|0;x.globalAlpha=1-s;r('#fffaf0',216+o-s*34-z/2,48-s*26,z,z)}x.globalAlpha=1;THEME.fall(x,240,84,t)};f(1);art.push([x.canvas,f])})};
 function card(name,about,art,daily,endless,score){
  const c=document.createElement('section');c.className='card px';c.innerHTML='<div><h2></h2><p></p><div class="row"><a class="btn gold"></a><a class="btn">ENDLESS</a></div></div>';
  c.prepend(art);c.querySelector('h2').textContent=name;c.querySelector('p').textContent=about;const[a,b]=c.querySelectorAll('a');a.href=daily;b.href=endless;a.textContent=score||'DAILY';return c}

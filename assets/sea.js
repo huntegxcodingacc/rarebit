@@ -17,6 +17,7 @@ const dith=(cols,h)=>mk(4,h,(r,x)=>{const im=x.createImageData(4,h),C=cols.map(r
 const FISH=[['..oo...o','.oaaao.oo','oaKaaaoao','oaaaaaaao','.oaaao.oo','..oo...o'],['...ooo....o','.ooaaaoo.oo','oaaaaaaaoao','oaKaaabaaao','oaaaaaaaoao','.ooaaaoo.oo','...ooo....o']].map(r=>r.map(l=>l.padEnd(11,'.')));
 const JELLY=['..oooo..','.oaaaao.','oaaaaaao','oaabbaao','oooooooo','.a.aa.a.','.a.a..a.','a..a.a..','...a.a..'],SQUID=['....oo......','..ooaaoooooo','.oaaaaaaaaKo','oaaaaaaaaaao','.oaaaaaaaaoo','..ooaaooabab','....oo..b.b.'],ANG=['......ooY...','.....o......','..oooooo....','.oaaaaaao.oo','oKaaaaaaaoao','oaaaaaaaaaao','wwwaaaaaaoao','.oaaaaaao.oo','..oooooo....'];
 const DR={krill:[['.r.r...','rrrrrro','.rpprr.','r.r.r..']],leaf:[['..gg','.ggd','ggd.','gd..'],['.rr.','rrpr','rrrr','.rr.']],petal:[['.pp.','ppqp','.pqq','..q.'],['ppp.','.pqp']],coin:[['.yy.','yyhy','yhyy','yhyy','yyyy','.yy.'],['r.r','rrr','rrr','.r.']]},DC={r:'#e8624f',p:'#ffc4d4',o:'#8a2c3a',g:'#8fdc6a',d:'#4a9a4a',q:'#f08aa8',y:'#ffc24d',h:'#fff3c0'};
+Object.assign(DR,{candy:[['.ww.','r..w','...r','..w.','..r.','..w.'],['yry','ryr','ryr','ryr']],heart:[['rr.rr','rrrrr','.rrr.','..r..'],['qq.qq','qpqqq','.qqq.','..q..']],clover:[['.gg.','gggg','ggdg','.gd.','..d.'],['.yy.','yhyy','yyyy','.yy.']],pumpkin:[['..g..','.eee.','eKeKe','eeeee','.eee.'],['w.w','www','w.w']],fall:[['..a.','aaba','.aba','..b.'],['.yy.','yyby','.by.','.b..']]});Object.assign(DC,{w:'#fff',e:'#f08428',K:INK,a:'#e0602f',b:'#8a3a20'});
 const DRS=Object.fromEntries(Object.entries(DR).map(([k,v])=>[k,v.map(a=>art(a,DC))]));
 const DIG=['111101101101111','010110010010111','111001111100111','111001111001111','101101111001001','111100111001111','111100111101111','111001010010010','111101111101111','111101111001111'];
 const look=p=>p._l||(p._l={sky:dith(p.sky,200),sea:dith(p.sea,1400),deep:p.sea[5],
@@ -36,14 +37,15 @@ const CLOUD=[[34,14],[46,17],[26,10]].map(([w,h],k)=>mk(w,h,(r,x)=>{const B=k===
 const glow=(c,col,x,y,r,a)=>{c.globalAlpha=a;c.fillStyle=col;for(let q=-r;q<=r;q+=2){const w=Math.sqrt(r*r-q*q)|0;c.fillRect(x-w,y+q,w*2,2)}c.globalAlpha=1};
 // draws one frame: depth in metres sits at the bell, bx is the bell's x
 function scene(c,W,H,p,depth,t,bx,floor,at=.5){
+ p=THEME.pack(p);
  const l=look(p),by=H*at|0,top=Math.round(by-depth*K),R=(col,x,y,w,h)=>{c.fillStyle=col;c.fillRect(x|0,y|0,w,h)};
  R(l.deep,0,0,W,H);
  const tile=(s,y)=>{if(y>=H||y+s.height<=0)return;c.save();c.translate(0,y);c.fillStyle=s._p||(s._p=c.createPattern(s,'repeat-x'));c.fillRect(0,0,W,s.height);c.restore()};
  if(top>0){R(p.sky[0],0,0,W,top);tile(l.sky,top-200);
-  const sx=W*.6|0,sy=top-92,night=p.id==='games';
+  const sx=W*.6|0,sy=top-92,night=p.id==='games'||p.night;
   if(night)for(let i=0;i<46;i++){const y=top-30-hash(i*3)*190|0;if(Math.sin(t*2+i*1.7)>-.5)R(i%5?'#cfc8f4':'#fff3c0',hash(i)*W,y,1,1)}
-  glow(c,'#fff3c4',sx,sy,34+Math.sin(t)*1.5|0,.1);glow(c,'#fff3c4',sx,sy,24,.16);glow(c,night?'#f2ecff':'#fff4c8',sx,sy,14,1);if(night){glow(c,'#d4c8ee',sx-5,sy-3,4,1);glow(c,'#d4c8ee',sx+5,sy+4,3,1)}
-  c.globalAlpha=.55;for(let i=0;i<5;i++){const s=CLOUD[2],x=((hash(i+60)*(W+80)+t*1.4+i*70)%(W+80))-40|0;c.drawImage(s,x,top-44-hash(i+63)*40|0)}c.globalAlpha=1;
+  if(!p.moon){glow(c,'#fff3c4',sx,sy,34+Math.sin(t)*1.5|0,.1);glow(c,'#fff3c4',sx,sy,24,.16);glow(c,night?'#f2ecff':'#fff4c8',sx,sy,14,1);if(night){glow(c,'#d4c8ee',sx-5,sy-3,4,1);glow(c,'#d4c8ee',sx+5,sy+4,3,1)}}
+  THEME.sky(c,W,top,t);c.globalAlpha=.55;for(let i=0;i<5;i++){const s=CLOUD[2],x=((hash(i+60)*(W+80)+t*1.4+i*70)%(W+80))-40|0;c.drawImage(s,x,top-44-hash(i+63)*40|0)}c.globalAlpha=1;
   for(let i=0;i<5;i++){const s=CLOUD[i%2],x=((hash(i)*(W+120)+t*(3+i*.5)+i*37)%(W+120))-60|0;c.drawImage(s,x,top-82-hash(i+20)*95|0)}
   // islands, a lighthouse and a sail on the horizon
   const ix=W*.16|0;for(let y=0;y<13;y++){const w=64-y*3.6-(y>8?y*2:0);if(w>0)R(y>8?l.isle[1]:l.isle[0],ix-w/2,top-y-1,w,1)}for(let y=0;y<7;y++)R(l.isle[0],ix+50-(24-y*4)/2,top-y-1,24-y*4,1);
@@ -51,8 +53,9 @@ function scene(c,W,H,p,depth,t,bx,floor,at=.5){
   c.globalAlpha=.2+.14*Math.abs(a);for(let i=0;i<22;i++)R('#fff3b0',lx+(a>0?4+i*2:-4-i*2),top-36-i*.35,2,2+i*.7);c.globalAlpha=1;
   const bxx=((t*2.2+W*.55)%(W+60))-30|0,by2=top-2+Math.round(Math.sin(t*1.3));R(INK,bxx-7,by2-3,15,3);R(p.bell[1],bxx-6,by2-3,13,2);R(INK,bxx,by2-18,1,15);for(let i=0;i<13;i++){R('#fff8ea',bxx+1,by2-17+i,1+i*.6,1);R('#ece0d2',bxx-1-i*.4,by2-16+i,i*.4,1)}
   for(let i=0;i<6;i++){const x=((hash(i+80)*(W+60)+t*(9+i*2))%(W+60))-30|0,y=top-52-hash(i+85)*70+Math.sin(t*.9+i*2)*5|0;c.drawImage(l.gull[(t*4+i|0)%3?0:1],x,y)}}
+ if(top>0)THEME.fall(c,W,top,t);
  tile(l.sea,top);
- if(top>-60&&top<H){const sx=W*.6|0;for(let i=0;i<26;i++){const y=top+5+i*2,w=(3+hash(i+(t*3|0)*31)*11)|0;if(hash(i*7+(t*4|0))>.35)R('#fff3c4',sx-w/2+Math.sin(t*2+i)*4,y,w,1)}
+ if(top>-60&&top<H){const sx=W*(p.moon?.22:.6)|0;for(let i=0;i<26;i++){const y=top+5+i*2,w=(3+hash(i+(t*3|0)*31)*11)|0;if(hash(i*7+(t*4|0))>.35)R('#fff3c4',sx-w/2+Math.sin(t*2+i)*4,y,w,1)}
   for(let i=0;i<W/13;i++){const q=hash(i*17+(t*1.5+hash(i)*9|0)*71);if(q>.45)R(shade(p.sea[0],.35),i*13+q*10,top+7+hash(i*3)*34,4+q*6,1)}
   // a dolphin clears the surface every so often
   const d=(t%13)/2.2;if(d<1&&!still){const x=W*(.28+hash(t/13|0)*.4)+d*70|0,y=top+8-Math.sin(d*Math.PI)*34|0;c.save();c.translate(x,y);c.scale(-1,1);c.rotate((.5-d)*1.5);c.drawImage(l.dolph,-9,-4);c.restore();if(d<.14||d>.86)for(let i=0;i<9;i++)R('#eafcff',x-10+i*2.4,top-2-hash(i+(t*12|0))*8,2,2)}}
@@ -87,7 +90,7 @@ function scene(c,W,H,p,depth,t,bx,floor,at=.5){
  // cable, beam, bell
  const sw=still?0:Math.sin(t*.9)*2|0;R(INK,bx-1,Math.max(0,top-36),2,by-27-Math.max(0,top-36));
  if(depth>1200){c.globalAlpha=Math.min(.13,(depth-1200)/12000);for(let y=0;y<70;y+=2)R('#fff6c0',bx+sw-8-y*.5,by+26+y,16+y,2);c.globalAlpha=1}
- c.drawImage(l.bell,bx-22+sw,by-27);
+ c.drawImage(l.bell,bx-22+sw,by-27);THEME.hat(c,bx+sw+1,by-17);
  if(t%4.3<.16&&!still){R('#e8794f',bx-4+sw,by-2,3,3);R('#e8794f',bx+1+sw,by-2,3,3)}{const on=(t*1.4|0)&1;R(INK,bx-2+sw,by-31,5,4);R(on?'#ff6a55':'#7c2a24',bx-1+sw,by-30,3,3);if(on)glow(c,'#ff6a55',bx+sw,by-29,7,.16)}
 }
 return{scene,look,mk,dith,hash,still,K,reset(){PACKS.forEach(p=>{if(p._l)p._l.sky._p=p._l.sea._p=null})}};

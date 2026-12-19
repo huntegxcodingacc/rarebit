@@ -10,6 +10,7 @@
 <meta property="og:image" content="https://rarebit-gold.vercel.app/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="assets/ui.css">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")||""}catch(e){}</script>
 <style>.site .tab{min-width:0}.home{display:inline-flex;align-items:center;gap:10px;color:#fdf3d8;text-decoration:none;font:400 26px/48px Silkscreen,monospace;text-shadow:2px 0 0 var(--ink),-2px 0 0 var(--ink),0 2px 0 var(--ink),0 -2px 0 var(--ink),2px 4px 0 var(--ink),-2px 4px 0 var(--ink)}.home b{font-weight:400;color:var(--amber)}.don{max-width:720px}.site .don h1{font-size:30px;color:var(--text);text-shadow:none;margin:6px 0 12px}.don p{margin-bottom:16px}.don h2{font-size:20px;font-weight:400;color:var(--red);margin:24px 0 8px}.don ul,.don ol{margin:0 0 16px;padding-left:26px}.don li{margin-bottom:8px}.don a{color:inherit}</style></head><body class="site">
 <canvas id="sky" aria-hidden="true"></canvas>
 <header>
@@ -37,13 +38,14 @@
 <script src="assets/api.js"></script>
 <script src="assets/notes.js"></script>
 <script src="assets/common.js"></script>
+<script src="assets/themes.js"></script>
 <script src="assets/sea.js"></script>
 <script>
 {
 const ib=document.getElementById("idea");if(API.ideas)ib.onclick=UI.suggest;else ib.hidden=true;
 const $=id=>document.getElementById(id),cv=$('sky'),cx=cv.getContext('2d');let W,H,px;
 const size=()=>{const b=cv.getBoundingClientRect();px=innerWidth<=860?2:Math.max(2,Math.round(b.height/270));W=cv.width=Math.ceil(b.width/px);H=cv.height=Math.ceil(b.height/px);SEA.reset();if(SEA.still)frame(0)};
-const go=()=>{addEventListener('resize',size);size();if(SEA.still)return;let p=0;const l=n=>{requestAnimationFrame(l);if(n-p<33)return;p=n;frame(n/1000)};requestAnimationFrame(l)};
+const go=()=>{addEventListener('resize',size);addEventListener('theme',size);size();if(SEA.still)return;let p=0;const l=n=>{requestAnimationFrame(l);if(n-p<33)return;p=n;frame(n/1000)};requestAnimationFrame(l)};
 if(SITE.contact){$('ct').hidden=false;const v=SITE.contact,h=/^https:\/\//.test(v)?v:/^[^\s@]+@[^\s@]+$/.test(v)?'mailto:'+v:'';$('ct').textContent='Contact: ';$('ct').append(h?Object.assign(document.createElement('a'),{href:h,textContent:v}):v)}const frame=t=>SEA.scene(cx,W,H,PACKS[2],1500,t,innerWidth<=860?W*.5:W*.16,false);go();
 }
 </script></body></html>

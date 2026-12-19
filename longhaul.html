@@ -8,6 +8,7 @@
 <meta property="og:image" content="https://rarebit-gold.vercel.app/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="assets/ui.css">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")||""}catch(e){}</script>
 <style></style></head><body>
 <canvas id="sky" aria-hidden="true"></canvas>
 <header>
@@ -40,6 +41,7 @@
 <script src="assets/api.js"></script>
 <script src="assets/notes.js"></script>
 <script src="assets/common.js"></script>
+<script src="assets/themes.js"></script>
 <script src="assets/train.js"></script>
 <script src="assets/bank.js"></script>
 <script src="assets/match.js"></script>
@@ -64,13 +66,14 @@ $('kinds').append(...T.map((t,i)=>{const d=document.createElement('div'),b=docum
 const cv=$('sky'),cx=cv.getContext('2d');
 const PAL={daily:{sky:['#2f7f9e','#62a8ae','#a9c6a4','#f3c987','#f2a06a'],far:'#c4765c',far2:'#a65a4e',mid:'#8f4742',mid2:'#74363a',g:'#cf8f58',g2:'#b87648',g3:'#e2ab70',cac:'#4f8a4a',cac2:'#35653c'},
  endless:{sky:['#151a3a','#232a5a','#3d3a76','#6b4a86','#a35f86'],far:'#4c3a6e',far2:'#3d2e5e',mid:'#33264f',mid2:'#281e42',g:'#5a4668',g2:'#4a3959',g3:'#6f587c',cac:'#33605a',cac2:'#244641'}};
+const PAL0={...PAL},paint=()=>{const l=THEME.d&&THEME.d.land;PAL.daily=(l||PAL0).daily;PAL.endless=(l||PAL0).endless};paint();addEventListener('theme',()=>{paint();size()});
 const S_=.2,hash=n=>{let x=Math.imul(n^0x9e3779b9,0x85ebca6b);x^=x>>>13;x=Math.imul(x,0xc2b2ae35);return((x^x>>>16)>>>0)/4294967296};
 const BAY=[0,8,2,10,12,4,14,6,3,11,1,9,15,7,13,5];
 let W=0,H=0,px=3,base=0,ex=0,bg={},wx=0,fx=null,parts=[],boost=0,hits=[];
 function strip(p,far){ // mesas, tiles every 480
  return mk(480,130,r=>{const a=far?p.far:p.mid,b=far?p.far2:p.mid2;
   for(let i=0;i<(far?5:4);i++){const w=far?60+hash(i+3)*50|0:80+hash(i+40)*60|0,h=far?50+hash(i+9)*60|0:24+hash(i+60)*38|0,x0=i*(480/(far?5:4))+hash(i+90)*20|0;
-   for(let y=0;y<h;y++){const step=y<h*.35?0:y<h*.42?3:y<h*.7?5:5+(y-h*.7)*.9|0,x=x0-step+(hash(y*7+i)*3|0),ww=w+step*2;for(const o of[0,-480,480]){r(a,x+o,130-h+y,ww,1);r(b,x+o+ww*.62|0,130-h+y,ww*.38|0,1);if(y%9===4&&y<h*.7)r(b,x+o+3,130-h+y,ww*.5|0,1)}}}
+   for(let y=0;y<h;y++){const step=y<h*.35?0:y<h*.42?3:y<h*.7?5:5+(y-h*.7)*.9|0,x=x0-step+(hash(y*7+i)*3|0),ww=w+step*2;for(const o of[0,-480,480]){r(a,x+o,130-h+y,ww,1);r(b,x+o+ww*.62|0,130-h+y,ww*.38|0,1);if(y%9===4&&y<h*.7)r(b,x+o+3,130-h+y,ww*.5|0,1);if(THEME.d&&THEME.d.snow&&y<(far?5:4))r('#f4f8ff',x+o,130-h+y,ww,1)}}}
   r(b,0,126,480,4)});
 }
 function size(){
@@ -108,16 +111,17 @@ function draw(now,dt){
  else{for(let i=0;i<30;i++)if(Math.sin(T_*2.2+i*2.1)>.75){const x=hash(i*3+1)*W|0,y=hash(i*5+2)*H*.5|0;R('#fff',x-1,y,3,1);R('#fff',x,y-1,1,3)}
   DC('#f6ecd0',ex*.62|0,H*.2|0,22,.1);DC('#f6ecd0',ex*.62|0,H*.2|0,30,.06);
   const s=(T_%7)/.8;if(s<1){const x=W*(.15+hash(T_/7|0)*.5)+s*90,y=H*(.06+hash((T_/7|0)+9)*.15)+s*34;for(let i=0;i<14;i++){cx.globalAlpha=(1-i/14)*(1-s*.5);R('#fff3d0',x-i*2.6,y-i,2,1)}cx.globalAlpha=1}}
- const hy=base-W*S_*.35|0;
+ THEME.sky(cx,W,H*.62,T_,ex*(m==='endless'?.62:.4)|0,H*(m==='endless'?.2:.46)|0,m==='endless');const hy=base-W*S_*.35|0;
  for(const[s,v,y]of[[b.far,.08,hy-6],[b.mid,.2,hy+26]]){const o=Math.floor(wx*v)%480;for(let x=-o;x<W;x+=480)cx.drawImage(s,x,y-110);R(m&&s===b.far?p.far2:p.mid2,0,y+20,W,H)}
  const ox=Math.floor(wx);
  // things behind the track
- for(let i=Math.floor((ox-100)/640);i<=(ox+W)/640;i++){slope(depot,i*640+500-ox,-9);const a=i*640-ox;
+ for(let i=Math.floor((ox-100)/640);i<=(ox+W)/640;i++){slope(THEME.trim(depot),i*640+500-ox,-9);const a=i*640-ox;
   {const x=a+596,g=gy(x);if(x>-60&&x<W+60&&m==='endless'){DC('#ffe9a3',x-46,g-32,13,.12+.03*Math.sin(T_*9));DC('#ffe9a3',x-15,g-32,13,.12)}}
-  slope(tower,a+180,-8);{const x=a+184,g=gy(x);for(let k=0;k<3;k++){const s=(T_*1.1+k/3)%1;R('#8fdcea',x-4,g-40+s*s*32,1,2)}}
-  {const x=a+330,g=gy(x+10)-8;if(x>-40&&x<W+20){slope(mill,x,-8);const q=g-58;for(let k=0;k<8;k++){const w=T_*1.6+k*Math.PI/4;for(let z=3;z<12;z++)R(z>6?'#e6e2d6':INK,x+11+Math.cos(w)*z,q+Math.sin(w)*z,2,2)}R(INK,x+9,q-2,5,5);R('#d8503f',x+10,q-1,3,3)}}
-  {const x=a+430,g=gy(x+8)-8;if(x>-20&&x<W){slope(cross,x,-8);const on=(T_*2.4|0)&1;R(on?'#ff5a4a':'#5a1f1c',x+2,g-21,4,4);R(on?'#5a1f1c':'#ff5a4a',x+10,g-21,4,4);DC('#ff5a4a',x+(on?4:12),g-19,8,.16)}}}
+  slope(THEME.trim(tower),a+180,-8);{const x=a+184,g=gy(x);for(let k=0;k<3;k++){const s=(T_*1.1+k/3)%1;R('#8fdcea',x-4,g-40+s*s*32,1,2)}}
+  {const x=a+330,g=gy(x+10)-8;if(x>-40&&x<W+20){slope(THEME.trim(mill),x,-8);const q=g-58;for(let k=0;k<8;k++){const w=T_*1.6+k*Math.PI/4;for(let z=3;z<12;z++)R(z>6?'#e6e2d6':INK,x+11+Math.cos(w)*z,q+Math.sin(w)*z,2,2)}R(INK,x+9,q-2,5,5);R('#d8503f',x+10,q-1,3,3)}}
+  {const x=a+430,g=gy(x+8)-8;if(x>-20&&x<W){slope(THEME.trim(cross),x,-8);const on=(T_*2.4|0)&1;R(on?'#ff5a4a':'#5a1f1c',x+2,g-21,4,4);R(on?'#5a1f1c':'#ff5a4a',x+10,g-21,4,4);DC('#ff5a4a',x+(on?4:12),g-19,8,.16)}}}
  for(let i=Math.floor((ox-20)/120);i<=(ox+W)/120;i++){const x=i*120-ox,g=gy(x);R(INK,x,g-58,3,54);R('#6d4a38',x+1,g-57,1,53);R(INK,x-7,g-54,17,2);for(let k=0;k<120;k+=2){const s=k/120,y=g-54-Math.floor(k*S_)+Math.round(Math.sin(s*Math.PI)*9);R(INK,x-6+k,y,2,1)}}
+ if(THEME.d)for(let i=Math.floor((ox-40)/210);i<=(ox+W)/210;i++)slope(THEME.prop(),i*210+96-ox,-6);
  // ground
  for(let x=0;x<W;){const g=gy(x);let e=x+1;while(e<W&&gy(e)===g)e++;const w=e-x;R(p.g,x,g-6,w,H);R(p.g3,x,g-6,w,1);R('#e6d9c2',x,g+4,w,3);R('#b9a68e',x,g+7,w,3);R('#7d6a60',x,g+10,w,1);x=e}
  for(let i=Math.floor(ox/7);i<=(ox+W)/7;i++){const x=i*7-ox;R('#5a382c',x,gy(x)+1,4,3)}
@@ -126,8 +130,9 @@ function draw(now,dt){
  for(const[o,c,k]of[[26,p.g2,0],[54,p.g3,1],[88,p.g2,2]])for(let x=-(ox%6);x<W;x+=6)if(hash(Math.floor((x+ox)/6)*3+k)>.35)R(c,x,gy(x)+o+Math.sin((x+ox)*.03+k)*4,5,1);
  const items=[];
  for(let i=Math.floor((ox-30)/9);i<=(ox+W)/9;i++){const h=hash(i*13+7),x=i*9+(h*8|0)-ox,d=14+hash(i*31)*(H-base+W*S_)|0,y=gy(x)+d;if(h>.94&&d>26)items.push([y,x,1]);else if(h>.88)items.push([y,x,2]);else R(h>.45?p.g2:p.g3,x,y,h>.6?3:2,1)}
- items.sort((a,b)=>a[0]-b[0]).forEach(([y,x,k])=>{if(k===2){R(INK,x-1,y-4,9,5);R('#a98572',x,y-3,7,3);R('#cfae96',x+1,y-4,4,1)}
-  else{R(INK,x-1,y-27,8,28);R(p.cac,x,y-26,6,26);R(p.cac2,x+4,y-26,2,26);R(INK,x-8,y-18,8,10);R(p.cac,x-7,y-17,3,8);R(p.cac,x-7,y-12,7,3);R(INK,x+6,y-21,8,11);R(p.cac2,x+9,y-20,3,9);R(p.cac2,x+6,y-14,5,3);for(let k=2;k<24;k+=5)R(p.cac2,x+1,y-25+k,1,2);R('#f08aa8',x+1,y-29,4,3);R('#ffd0dc',x+2,y-29,1,1);R('#f08aa8',x-7,y-19,2,2)}});
+ items.sort((a,b)=>a[0]-b[0]).forEach(([y,x,k])=>{if(k===2&&THEME.d){const q=THEME.small(x+ox);cx.drawImage(q,x-1,y-q.height+2)}else if(k===2){R(INK,x-1,y-4,9,5);R('#a98572',x,y-3,7,3);R('#cfae96',x+1,y-4,4,1)}
+  else{R(INK,x-1,y-27,8,28);R(p.cac,x,y-26,6,26);R(p.cac2,x+4,y-26,2,26);R(INK,x-8,y-18,8,10);R(p.cac,x-7,y-17,3,8);R(p.cac,x-7,y-12,7,3);R(INK,x+6,y-21,8,11);R(p.cac2,x+9,y-20,3,9);R(p.cac2,x+6,y-14,5,3);for(let k=2;k<24;k+=5)R(p.cac2,x+1,y-25+k,1,2);R('#f08aa8',x+1,y-29,4,3);R('#ffd0dc',x+2,y-29,1,1);R('#f08aa8',x-7,y-19,2,2);if(THEME.d){const L=THEME.d.lights;for(let q=0;q<5;q++)R(L[(q+(T_*2|0))%3],x+(q&1)*4,y-23+q*5,2,2);if(hash(x+ox|0)>.4)THEME.hat(cx,x+3,y-24)}}});
+ THEME.fall(cx,W,H*.8,T_,.8);
  // tufts of grass that lean with the wind
  for(let i=Math.floor((ox-20)/23);i<=(ox+W)/23;i++){const h=hash(i*19+3);if(h<.45)continue;const x=i*23+h*14-ox|0,y=gy(x)+12+hash(i*41)*(H-base+W*S_)*.8|0,q=Math.round(Math.sin(T_*2+i)*1);R(p.cac2,x,y-3,1,4);R(p.cac,x-2+q,y-5,1,5);R(p.cac,x+2+q,y-4,1,4)}
  // tumbleweed

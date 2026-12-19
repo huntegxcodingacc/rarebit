@@ -10,6 +10,7 @@
 <meta property="og:image" content="https://rarebit-gold.vercel.app/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="assets/ui.css">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")||""}catch(e){}</script>
 <style>.site .tab{min-width:0}.rar{list-style:none;margin:0 0 18px;padding:6px 14px;background:#0a0912;color:#fdf3d8;box-shadow:inset 0 0 0 3px #2d3050;text-align:left}.rar li{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:0 14px;align-items:center;padding:10px 0;border-top:2px solid #2d3050}.rar li:first-child{border-top:0}.rar b{font:400 19px/1.3 Silkscreen,monospace;color:var(--c)}.rar span{font:400 17px/1.3 Silkscreen,monospace;color:var(--c);white-space:nowrap}.rar small{grid-column:2/-1;font-size:20px}.rar i{width:26px;height:26px;background:var(--c);box-shadow:0 0 0 3px var(--ink),inset -6px -6px 0 rgb(0 0 0/.25),inset 5px 5px 0 rgb(255 255 255/.35)}.rar i,.rar canvas{grid-row:1/3}.rar canvas{width:92px;height:auto;image-rendering:pixelated}
 @media(max-width:460px){.rar li{gap:0 10px}.rar b{font-size:16px}.rar span{font-size:15px}.rar canvas{width:69px}}
 
@@ -20,7 +21,7 @@
 .front{text-align:center;padding-top:2vh;margin-top:0}
 .site .front h1{font-size:clamp(58px,13vw,156px);line-height:1;--s:#8a3b5c}.front h1 .g{color:var(--amber)}.front h1 span{display:inline-block;animation:bob 2.8s steps(6) infinite alternate;animation-delay:calc(var(--i)*-.4s)}
 .site .ver0{width:max-content;max-width:100%;margin:-8px auto 24px;padding:4px 14px;background:var(--ink);color:var(--amber);font:400 18px/1.3 Silkscreen,monospace}.tag{font-size:28px;margin:30px 0 26px;text-shadow:2px 0 0 var(--ink),-2px 0 0 var(--ink),0 2px 0 var(--ink),0 -2px 0 var(--ink)}
-.big{font-size:40px;min-height:92px;padding:14px 56px 20px;box-shadow:0 -6px 0 var(--ink),0 6px 0 var(--ink),6px 0 0 var(--ink),-6px 0 0 var(--ink),inset 0 -9px 0 var(--b),inset 0 6px 0 #ffd98a}
+.big{font-size:40px;min-height:92px;padding:14px 56px 20px;box-shadow:0 -6px 0 var(--ink),0 6px 0 var(--ink),6px 0 0 var(--ink),-6px 0 0 var(--ink),inset 0 -9px 0 var(--b),inset 0 6px 0 var(--hi,#ffd98a)}
 .big:active{box-shadow:0 -6px 0 var(--ink),0 6px 0 var(--ink),6px 0 0 var(--ink),-6px 0 0 var(--ink),inset 0 9px 0 var(--b)}
 .two{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:26px 34px}.pnl{--a:#8a2f52;--b:#5d1c39;box-shadow:0 -6px 0 var(--ink),0 6px 0 var(--ink),6px 0 0 var(--ink),-6px 0 0 var(--ink),inset 0 -9px 0 var(--b),inset 0 6px 0 #c65a80}.pnl.sm{--a:#1c5f63;--b:#123f44;font-size:20px;min-height:60px;padding:8px 24px 14px;box-shadow:0 -6px 0 var(--ink),0 6px 0 var(--ink),6px 0 0 var(--ink),-6px 0 0 var(--ink),inset 0 -7px 0 var(--b)}[data-rank=staff] .two{flex-direction:column}.pnl.ctl{--a:#4b3a8f;--b:#2f2363;box-shadow:0 -6px 0 var(--ink),0 6px 0 var(--ink),6px 0 0 var(--ink),-6px 0 0 var(--ink),inset 0 -9px 0 var(--b),inset 0 6px 0 #7d68cf}
 .big.long{font-size:28px;padding-inline:40px}
@@ -56,6 +57,7 @@
 <script src="assets/api.js"></script>
 <script src="assets/notes.js"></script>
 <script src="assets/common.js"></script>
+<script src="assets/themes.js"></script>
 <script src="assets/sea.js"></script>
 <script src="assets/train.js"></script>
 <script>
@@ -63,7 +65,7 @@
 const ib=document.getElementById("idea");if(API.ideas)ib.onclick=UI.suggest;else ib.hidden=true;
 const $=id=>document.getElementById(id),cv=$('sky'),cx=cv.getContext('2d');let W,H,px;
 const size=()=>{const b=cv.getBoundingClientRect();px=innerWidth<=860?2:Math.max(2,Math.round(b.height/270));W=cv.width=Math.ceil(b.width/px);H=cv.height=Math.ceil(b.height/px);SEA.reset();if(SEA.still)frame(0)};
-const go=()=>{addEventListener('resize',size);size();if(SEA.still)return;let p=0;const l=n=>{requestAnimationFrame(l);if(n-p<33)return;p=n;frame(n/1000)};requestAnimationFrame(l)};
+const go=()=>{addEventListener('resize',size);addEventListener('theme',size);size();if(SEA.still)return;let p=0;const l=n=>{requestAnimationFrame(l);if(n-p<33)return;p=n;frame(n/1000)};requestAnimationFrame(l)};
 const P={id:'home',sky:['#2c2f6b','#6b4f93','#c9728f','#f6b47e'],sea:['#3a8fb0','#27688f','#1c4a72','#152f55','#0d1a38','#070d20'],rock:'#1a2a4a',rock2:'#27406a',bell:['#efb54a','#c4852a','#fbe2a0'],drift:'krill'};
 const{CARS,ENG,CW,INK}=TRAIN,R=(c,x,y,w,h)=>{cx.fillStyle=c;cx.fillRect(x|0,y|0,w,h)},ORDER=[5,0,3,1,4,2,3,1,5,2,0,4];let smoke=[],last=0;
 function frame(t){
@@ -77,12 +79,14 @@ function frame(t){
  cx.globalAlpha=.45;for(let x=((W/2|0)%64)-64;x<W+64;x+=64)R('#27688f',x-4,top+3,8,H);cx.globalAlpha=1;
  R(INK,0,deck-1,W,8);R('#8a5f45',0,deck,W,5);R('#a97b5a',0,deck,W,1);for(let x=0;x<W;x+=8)R('#543628',x,deck+1,1,4);R('#d5d8e4',0,deck-2,W,1);
  // lamps and a string of lights along the rail
- for(let x=((W/2|0)%64)-32;x<W+64;x+=64){R(INK,x-1,deck-30,3,29);R('#4a4658',x,deck-29,1,28);R(INK,x-4,deck-35,9,7);R('#ffe9a3',x-3,deck-34,7,5);cx.globalAlpha=.13+.03*Math.sin(t*3+x);for(let q=-12;q<=12;q+=2){const w=Math.sqrt(150-q*q)|0;R('#ffe9a3',x-w,deck-32+q,w*2,2)}cx.globalAlpha=1;for(let k=1;k<8;k++){const s=k/8,y=deck-28+Math.sin(s*Math.PI)*9;R(INK,x+k*8,y,1,2);R((k+(t*1.5|0))%3?['#ff8a6a','#8fdcea','#ffd873'][k%3]:'#fff8d8',x+k*8-1,y+2,3,3)}}
+ for(let x=((W/2|0)%64)-32;x<W+64;x+=64){R(INK,x-1,deck-30,3,29);R('#4a4658',x,deck-29,1,28);R(INK,x-4,deck-35,9,7);R('#ffe9a3',x-3,deck-34,7,5);cx.globalAlpha=.13+.03*Math.sin(t*3+x);for(let q=-12;q<=12;q+=2){const w=Math.sqrt(150-q*q)|0;R('#ffe9a3',x-w,deck-32+q,w*2,2)}cx.globalAlpha=1;for(let k=1;k<8;k++){const s=k/8,y=deck-28+Math.sin(s*Math.PI)*9;R(INK,x+k*8,y,1,2);R((k+(t*1.5|0))%3?(THEME.d?THEME.d.lights:['#ff8a6a','#8fdcea','#ffd873'])[k%3]:'#fff8d8',x+k*8-1,y+2,3,3)}}
  // diving bells hang from the deck
- PACKS.forEach((p,i)=>{const x=W*(.14+i*.24)|0,y=top+8+(i%2)*14+Math.sin(t*.8+i*1.7)*3|0;R(INK,x-1,deck+6,2,y-deck);cx.drawImage(SEA.look(p).bell,x-22,y)});
+ PACKS.forEach((p,i)=>{const x=W*(.14+i*.24)|0,y=top+8+(i%2)*14+Math.sin(t*.8+i*1.7)*3|0;R(INK,x-1,deck+6,2,y-deck);cx.drawImage(SEA.look(p).bell,x-22,y);THEME.hat(cx,x+1,y+10)});
+ if(THEME.d){if(THEME.d.snow)for(let x=0;x<W;x+=3){const q=1+SEA.hash(x)*2|0;R('#fff',x,deck-1-q,3,q+1);R('#d8e6f8',x,deck,3,1+(x%2))}const q=THEME.prop();for(let x=((W/2|0)%128)-128;x<W+64;x+=128)cx.drawImage(q,x-(q.width>>1),deck-1-q.height)}
  // train
  const n=ORDER.length,len=n*(CW+1)+ENG[0].width,x=SEA.still?W*.8-ENG[0].width:((t*26+W*.55+len)%(W+len+60))-ENG[0].width,f=(t*9|0)&1;
  for(let i=0;i<n;i++){const s=CARS[ORDER[i]][f];cx.drawImage(s,x-(i+1)*(CW+1)|0,deck-1-s.height)}cx.drawImage(ENG[f],x|0,deck-1-ENG[0].height);
+ THEME.fall(cx,W,H*.94,t,.35);
  if(!SEA.still&&Math.random()<dt*4)smoke.push({x:x+48,y:deck-44,l:2});smoke=smoke.filter(s=>(s.l-=dt)>0);
  for(const s of smoke){s.x-=8*dt;s.y-=12*dt;const z=3+(2-s.l)*5|0;R('#f3e6ee',s.x-z/2,s.y-z/2+1,z,Math.max(1,z-2));R('#f3e6ee',s.x-z/2+1,s.y-z/2,Math.max(1,z-2),z)}
 }

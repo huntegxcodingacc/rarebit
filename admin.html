@@ -11,6 +11,7 @@
 <meta property="og:image" content="https://rarebit-gold.vercel.app/assets/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="stylesheet" href="assets/ui.css">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")||""}catch(e){}</script>
 <style>.site .tab{min-width:0}.home{display:inline-flex;align-items:center;gap:10px;color:#fdf3d8;text-decoration:none;font:400 26px/48px Silkscreen,monospace;text-shadow:2px 0 0 var(--ink),-2px 0 0 var(--ink),0 2px 0 var(--ink),0 -2px 0 var(--ink),2px 4px 0 var(--ink),-2px 4px 0 var(--ink)}.home b{font-weight:400;color:var(--amber)}
 .adm>section{max-width:560px;margin:0 auto}.adm h1{color:var(--text);text-shadow:none;margin:6px 0 12px}.adm p{margin-bottom:12px;overflow-wrap:anywhere}.adm h2{font-size:26px;font-weight:400;margin-bottom:4px;overflow-wrap:anywhere}
 .ptop{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:16px 26px;align-items:center}.site .ptop h1{font-size:30px;margin:0;line-height:1.2;color:#fdf3d8;text-shadow:2px 0 0 var(--ink),-2px 0 0 var(--ink),0 2px 0 var(--ink),0 -2px 0 var(--ink),0 5px 0 #8a2f52}[data-rank=staff] .ptop h1{text-shadow:2px 0 0 var(--ink),-2px 0 0 var(--ink),0 2px 0 var(--ink),0 -2px 0 var(--ink),0 5px 0 #1c5f63}.secs{display:flex;flex-wrap:wrap;gap:16px;flex:1 1 300px;padding:0 4px}.secs .btn{font-size:15px}.secs i{font-style:normal;background:var(--red);color:#fff;padding:2px 7px}
@@ -41,6 +42,7 @@ details h3{font:400 16px/1.2 Silkscreen,monospace;color:var(--red);margin:16px 0
 <script src="assets/api.js"></script>
 <script src="assets/notes.js"></script>
 <script src="assets/common.js"></script>
+<script src="assets/themes.js"></script>
 <script src="assets/sea.js"></script>
 <script src="assets/train.js"></script>
 <script>
@@ -48,7 +50,7 @@ details h3{font:400 16px/1.2 Silkscreen,monospace;color:var(--red);margin:16px 0
 const ib=document.getElementById("idea");if(API.ideas)ib.onclick=UI.suggest;else ib.hidden=true;
 const $=id=>document.getElementById(id),cv=$('sky'),cx=cv.getContext('2d');let W,H,px;
 const size=()=>{const b=cv.getBoundingClientRect();px=innerWidth<=860?2:Math.max(2,Math.round(b.height/270));W=cv.width=Math.ceil(b.width/px);H=cv.height=Math.ceil(b.height/px);SEA.reset();if(SEA.still)frame(0)};
-const go=()=>{addEventListener('resize',size);size();if(SEA.still)return;let p=0;const l=n=>{requestAnimationFrame(l);if(n-p<33)return;p=n;frame(n/1000)};requestAnimationFrame(l)};
+const go=()=>{addEventListener('resize',size);addEventListener('theme',size);size();if(SEA.still)return;let p=0;const l=n=>{requestAnimationFrame(l);if(n-p<33)return;p=n;frame(n/1000)};requestAnimationFrame(l)};
 const frame=t=>SEA.scene(cx,W,H,PACKS[boss?3:1],2740,t,-200,false);
 const rank=r=>r==='owner'?'OWNER':r?'STAFF':'';let boss=false;
 const GAME=Object.fromEntries([...PACKS.map(p=>[p.id,'Fathom '+p.name.toLowerCase()]),['longhaul','Longhaul']]),CAR=['Gravel hopper','Boxcar','Tanker','Dining car','Observation dome','Gold vault'];

@@ -1,5 +1,10 @@
 // Patch notes. Newest goes on top. A new id makes the popup show once for everybody.
 window.NOTES = [
+  {id: '2026-12-19', date: 'December 19, 2026', list: {
+    'NEW': [
+      "Holiday themes: Christmas, Valentine's, St. Patrick's, Halloween and Thanksgiving. The whole site changes, even the rabbit.",
+    ],
+  }},
   {id: '2026-12-18d', date: 'December 18, 2026, part 4', list: {
     'NEW': [
       'Rarebit is in beta. New accounts need an application until the full version is out. Press Join the beta on the front page.',

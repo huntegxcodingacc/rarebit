@@ -1105,7 +1105,7 @@ end $$;
 -- what every page needs to know. Nothing private in here
 create or replace function public.site_info() returns jsonb
 language sql stable security definer set search_path = '' as $$
-  select coalesce(jsonb_object_agg(key, value) filter (where key in ('closed', 'banner', 'popup', 'signups', 'ideas', 'appeals', 'off', 'secs', 'legal', 'reload', 'beta')), '{}'::jsonb)
+  select coalesce(jsonb_object_agg(key, value) filter (where key in ('closed', 'banner', 'popup', 'signups', 'ideas', 'appeals', 'off', 'secs', 'legal', 'reload', 'beta', 'theme')), '{}'::jsonb)
     || jsonb_build_object('tweaks', (select coalesce(jsonb_agg(jsonb_build_array(t.game, t.prompt, t.answer, t.also, t.tier, t.kind) order by t.id), '[]'::jsonb) from public.tweaks t))
   from public.settings;
 $$;
@@ -1146,6 +1146,7 @@ begin
       or x.key not in ('staff_type', 'staff_rename', 'owner_type', 'owner_ban', 'owner_edit', 'owner_erase', 'owner_logs', 'owner_roles'));
   elsif p_key = 'legal' then ok := (p_value #>> '{}') ~ '^[0-9-]{4,20}$';
   elsif p_key = 'reload' then ok := jsonb_typeof(p_value) = 'number';
+  elsif p_key = 'theme' then ok := jsonb_typeof(p_value -> 'id') = 'string' and p_value ->> 'id' in ('', 'christmas', 'valentines', 'patricks', 'halloween', 'thanksgiving');
   end if;
   if not coalesce(ok, false) then raise exception 'That setting does not look right.'; end if;
   insert into public.settings (key, value) values (p_key, p_value) on conflict (key) do update set value = excluded.value;
