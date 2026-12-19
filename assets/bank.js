@@ -7879,6 +7879,7 @@ window.BANK = `
 6What show has *Weirdmageddon
 6What show or movie has *Grenda
 6What show or movie has *Robbie
+4What cartoon has a character that looks like a *dorito/doritos
 @The Office
 1What show is about a *paper company
 1What show or movie has *Michael_Scott/michael

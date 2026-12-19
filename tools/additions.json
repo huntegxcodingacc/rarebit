@@ -28,5 +28,7 @@
     {"pack":"games","prompt":"Name a Fortnite location","answer":"Lazy Lagoon","tier":3},
     {"pack":"games","prompt":"Name a game released in 2025","answer":"Orion Drift","tier":5}
   ],
-  "longhaul": []
+  "longhaul": [
+    {"answer":"Gravity Falls","question":"What cartoon has a character that looks like a *dorito/doritos","tier":3}
+  ]
 }
