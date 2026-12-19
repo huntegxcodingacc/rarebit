@@ -1,5 +1,12 @@
 // Patch notes. Newest goes on top. A new id makes the popup show once for everybody.
 window.NOTES = [
+  {id: '2026-12-18d', date: 'December 18, 2026, part 4', list: {
+    'NEW': [
+      'Rarebit is in beta. New accounts need an application until the full version is out. Press Join the beta on the front page.',
+      'Already have an account? Nothing changes for you.',
+      'The privacy page now covers what an application saves.',
+    ],
+  }},
   {id: '2026-12-18c', date: 'December 18, 2026, part 3', list: {
     'NEW': [
       'Rarity guide on the front page: what every Fathom depth is called, its color and how deep it takes you.',
