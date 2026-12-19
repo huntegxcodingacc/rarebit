@@ -1227,3 +1227,20 @@ revoke execute on function public.setting(text), public.shut(), public.power(tex
 grant execute on function public.boss_room(), public.boss_set(text, jsonb), public.boss_tweak(text, text, text, text[], int, text), public.boss_untweak(bigint), public.boss_message(uuid, text), public.read_message(bigint),
   public.boss_kick(uuid), public.boss_delete_user(uuid), public.boss_wipe(text), public.boss_backup() to authenticated;
 grant execute on function public.site_info() to anon, authenticated;
+
+-- who has and has not proven their email, for the VERIFY tab. Owners only, since it shows emails
+create or replace function public.owner_emails(p_done boolean, p_search text, p_before timestamptz) returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+declare who text := lower(btrim(coalesce(p_search, '')));
+begin
+  if auth.uid() is null or public.staff_rank(auth.uid()) < 2 then raise exception 'Owners only.'; end if;
+  return (select coalesce(jsonb_agg(to_jsonb(t) order by t.at desc), '[]'::jsonb) from (
+    select p.id, p.name, u.email, p.created_at as at, v.at as verified_at, d.name as done, public.staff_rank(auth.uid()) > public.staff_rank(p.id) as can
+    from public.profiles p join auth.users u on u.id = p.id
+    left join public.verified v on v.user_id = p.id left join public.profiles d on d.id = v.done_by
+    where (v.user_id is not null) = coalesce(p_done, false) and (p_before is null or p.created_at < p_before)
+      and (who = '' or position(who in lower(p.name)) > 0 or position(who in lower(u.email)) > 0)
+    order by p.created_at desc limit 51) t);
+end $$;
+revoke execute on function public.owner_emails(boolean, text, timestamptz) from public, anon, authenticated;
+grant execute on function public.owner_emails(boolean, text, timestamptz) to authenticated;
