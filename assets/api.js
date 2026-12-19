@@ -44,7 +44,7 @@ function tuneOut(){const a=air;air=null;airAt=0;eyes=0;if(a&&a.play)client.then(
 function send(event,payload){if(air&&air.play&&air.play.state==='joined')air.play.send({type:'broadcast',event,payload})}
 let beat=null,liveT=0,liveAt=-1e4,fresh=null;
 let me=null,timer=0,recover=null,recovering=false;
-const client=new Promise((ok,no)=>{const s=document.createElement('script');s.src='assets/supabase.js';s.onerror=()=>no(Error('Could not load the login. Refresh to try again.'));
+const client=new Promise((ok,no)=>{const s=document.createElement('script');s.src='/assets/supabase.js';s.onerror=()=>no(Error('Could not load the login. Refresh to try again.'));
  s.onload=()=>{const c=supabase.createClient(cfg.supabaseUrl,cfg.supabaseKey);c.auth.onAuthStateChange(e=>{if(e==='PASSWORD_RECOVERY'){recovering=true;if(recover)recover()}});ok(c)};document.head.append(s)});
 client.catch(()=>{});
 const say=e=>{const m=e.message||'',c=e.code||'';
@@ -84,14 +84,14 @@ async function status(){const s=await rpc('my_status')||{};if(s.verified===false
 async function recheck(){if(!me)return;const id=me.id;try{const s=await status();if(me&&me.id===id){Object.assign(me,shape(s));if(s.name)me.name=s.name;if(onStatus)onStatus()}}catch(e){}}
 // one line in the owner's log per visit, with a rough place (region and country)
 let arrived=false;
-async function arrive(){if(arrived)return;arrived=true;let w={};try{const r=await fetch('api/where',{signal:AbortSignal.timeout(3000)});if(r.ok)w=await r.json()}catch(e){}rpc('log_visit',{p_region:String(w.region||''),p_country:String(w.country||'')}).catch(()=>{})}
+async function arrive(){if(arrived)return;arrived=true;let w={};try{const r=await fetch('/api/where',{signal:AbortSignal.timeout(3000)});if(r.ok)w=await r.json()}catch(e){}rpc('log_visit',{p_region:String(w.region||''),p_country:String(w.country||'')}).catch(()=>{})}
 // answers go to the log a few at a time
 let heard=[],heardT=0;
 const hear=()=>{clearTimeout(heardT);heardT=0;const a=heard.splice(0,40);return me&&a.length?rpc('log_answers',{p_items:a}).catch(()=>{}):Promise.resolve()};
 async function enter(u){let s=null;try{s=await status()}catch(e){}s=s||{};if(!s.name)try{s.name=await rpc('my_name')}catch(e){}me={id:u.id,email:u.email,name:s.name||(u.user_metadata||{}).name||'Player',...shape(s)};arrive();try{await pull(me.id)}catch(e){}return me}
-const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')},home=()=>new URL('index.html',location.href).href.split('#')[0];
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')},home=()=>new URL('/',location.href).href.split('#')[0];
 // can anybody get mail at that address? Only says no when it is sure. The code is the real proof
-async function realMail(email){try{const r=await fetch('api/mail?d='+encodeURIComponent(email.split('@')[1]||''),{signal:AbortSignal.timeout(5000)});return!r.ok||(await r.json()).ok!==false}catch(e){return true}}
+async function realMail(email){try{const r=await fetch('/api/mail?d='+encodeURIComponent(email.split('@')[1]||''),{signal:AbortSignal.timeout(5000)});return!r.ok||(await r.json()).ok!==false}catch(e){return true}}
 const api={
  cloud:true,
  async signup(f){f=clean(f);check(f);if(!await realMail(f.email))throw Error('Nobody can get mail at '+f.email.split('@')[1]+'. Check the spelling, or use a real email.');if(!await rpc('name_free',{p_name:f.name}))throw Error('That username is taken. If it is yours, log in instead.');

@@ -53,7 +53,7 @@ function trim(s,hat){const d=D_();if(!d)return s;let m=done.get(s);if(!m)done.se
 let T0=null;
 function train(T){if(!T)return;T0=T0||{c:T.CARS.map(a=>[...a]),e:[...T.ENG]};T0.c.forEach((a,i)=>T.CARS[i]=a.map(s=>trim(s)));T0.e.forEach((s,i)=>T.ENG[i]=trim(s,1))}
 function pack(p){const d=D_();if(!d)return p;const t=p._t||(p._t={});return t[id]||(t[id]={...p,_l:null,_t:null,sky:d.sky,sea:p.sea.map((c,i)=>mix(c,d.sea[i],.6)),rock:mix(p.rock,d.rock,.7),rock2:mix(p.rock2,d.rock2,d.snow?.45:.7),drift:d.drift,night:!!d.night,moon:!!d.moon})}
-const dress=()=>{document.documentElement.dataset.theme=id;document.querySelectorAll('img[src*="assets/logo"]').forEach(i=>i.src='assets/logo'+(id?'-'+id:'')+'.svg')};
+const dress=()=>{document.documentElement.dataset.theme=id;document.querySelectorAll('img[src*="assets/logo"]').forEach(i=>i.src='/assets/logo'+(id?'-'+id:'')+'.svg')};
 function set(n){n=D[n]?n:'';if(n===id)return;id=n;try{localStorage.setItem('theme',n)}catch(e){}dress();train(window.TRAIN);dispatchEvent(new Event('theme'))}
 try{const n=localStorage.getItem('theme');if(D[n])id=n}catch(e){}
 dress();

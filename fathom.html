@@ -19,8 +19,8 @@ body{background:#0d1a38}@media(max-width:860px){#dive{margin-top:232px}}
 </style></head><body>
 <canvas id="sky" aria-hidden="true"></canvas>
 <header>
- <div class="l"><button class="btn ic" id="snd" aria-label="Sound"></button><a class="btn ic" id="home" href="games.html" aria-label="All games"><svg class="i" data-i="home"></svg></a><a class="btn tab" id="t-daily"><svg class="i" data-i="sun"></svg><span>DAILY<small>Today's seven</small></span></a><a class="btn tab" id="t-endless"><svg class="i" data-i="moon"></svg><span>ENDLESS<small>No bottom</small></span></a></div>
- <div class="mid"><h1><a href="games.html">FATHOM</a></h1><span class="pk" id="pk" hidden></span></div>
+ <div class="l"><button class="btn ic" id="snd" aria-label="Sound"></button><a class="btn ic" id="home" href="games" aria-label="All games"><svg class="i" data-i="home"></svg></a><a class="btn tab" id="t-daily"><svg class="i" data-i="sun"></svg><span>DAILY<small>Today's seven</small></span></a><a class="btn tab" id="t-endless"><svg class="i" data-i="moon"></svg><span>ENDLESS<small>No bottom</small></span></a></div>
+ <div class="mid"><h1><a href="games">FATHOM</a></h1><span class="pk" id="pk" hidden></span></div>
  <div class="r"><button class="btn gold" id="who"><svg class="i" data-i="user"></svg>ACCOUNT</button><button class="btn ic" id="b-log" aria-label="Your answers"><svg class="i" data-i="list"></svg></button><button class="btn ic" id="b-board" aria-label="Leaderboard"><svg class="i" data-i="bars"></svg></button><button class="btn ic" id="b-help" aria-label="How to play"><svg class="i" data-i="help"></svg></button></div>
 </header>
 <main id="dive" hidden>
@@ -254,7 +254,7 @@ setInterval(()=>{
 const where=()=>{const[p,m]=location.hash.slice(1).split('-');return[pid(p)||null,m==='endless'?'endless':'daily']};
 function newDaily(p){const d=DD[p.id];if(!d||d.day!==day())DD[p.id]={day:day(),set:dailySet(p.id,day()),i:0,t:[],log:[],n:0,depth:0,end:0,over:false}}
 async function route(force){
- const[p,m]=where();if(!p)return location.replace('games.html');if(p===pack&&m===mode&&!force)return;
+ const[p,m]=where();if(!p)return location.replace('games');if(p===pack&&m===mode&&!force)return;
  if(!DATA[p.id]){try{await need(p)}catch(e){$('dive').hidden=false;panes('');return msg('Could not load this game. Refresh to try again.')}return route(true)}
  tidy(p);const moved=p!==pack;pack=p;mode=m;done=false;
  $('dive').hidden=$('pk').hidden=false;parts=[];

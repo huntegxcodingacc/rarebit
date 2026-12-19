@@ -29,7 +29,7 @@
 @media(max-width:860px){.tag{font-size:24px;margin:22px 0 22px}.big{font-size:32px;padding-inline:36px}.big.long{font-size:20px;padding-inline:22px;line-height:1.25}}</style></head><body class="site">
 <canvas id="sky" aria-hidden="true"></canvas>
 <header>
- <nav class="l" aria-label="Site"><button class="btn ic" id="snd" aria-label="Sound"></button><a class="btn tab" href="games.html"><svg class="i" data-i="pad"></svg>GAMES</a><a class="btn tab" href="donate.html"><svg class="i" data-i="heart"></svg>DONATE</a><button class="btn tab" id="idea" type="button"><svg class="i" data-i="bulb"></svg><span>SUGGEST</span></button></nav>
+ <nav class="l" aria-label="Site"><button class="btn ic" id="snd" aria-label="Sound"></button><a class="btn tab" href="games"><svg class="i" data-i="pad"></svg>GAMES</a><a class="btn tab" href="donate"><svg class="i" data-i="heart"></svg>DONATE</a><button class="btn tab" id="idea" type="button"><svg class="i" data-i="bulb"></svg><span>SUGGEST</span></button></nav>
  <div class="mid"></div>
  <div class="r"><button class="btn gold" id="who"><svg class="i" data-i="user"></svg>ACCOUNT</button></div>
 </header>
@@ -38,20 +38,20 @@
  <h1 aria-label="Rarebit"><span aria-hidden="true" style="--i:0" class="g">R</span><span aria-hidden="true" style="--i:1" class="g">A</span><span aria-hidden="true" style="--i:2" class="g">R</span><span aria-hidden="true" style="--i:3" class="g">E</span><span aria-hidden="true" style="--i:4">B</span><span aria-hidden="true" style="--i:5">I</span><span aria-hidden="true" style="--i:6">T</span></h1>
  <p class="tag">Trivia where the obvious answer is the worst one.</p>
  <p class="ver0" id="ver0" hidden></p>
- <div class="two"><button class="btn gold big" id="go" hidden></button><a class="btn big pnl" id="pnl" href="admin.html" hidden></a><a class="btn big pnl ctl" id="ctl" href="control.html" hidden>CONTROL</a></div>
+ <div class="two"><button class="btn gold big" id="go" hidden></button><a class="btn big pnl" id="pnl" href="admin" hidden></a><a class="btn big pnl ctl" id="ctl" href="control" hidden>CONTROL</a></div>
  <p class="sm2"><button class="small" id="gdb" type="button">Rarity guide</button><button class="small" id="pnb" type="button">Patch notes</button></p>
- <a class="small" id="guest" href="games.html" hidden>Play the dailies without an account</a>
+ <a class="small" id="guest" href="games" hidden>Play the dailies without an account</a>
  <div class="soc" id="soc"></div>
  <section class="tick px guide" id="guide" aria-labelledby="gdt"><div class="th"><span>RARITY GUIDE</span><span>FATHOM</span></div>
  <h2 id="gdt">How deep does your answer go?</h2><p>You get a prompt, like name a fruit. The fewer people who would say your answer, the deeper you sink.</p>
  <ul class="rar" id="frr"></ul>
- <div class="row"><a class="btn gold" href="games.html">PICK A GAME</a><button class="btn" type="button" id="lhb">LONGHAUL</button></div></section>
+ <div class="row"><a class="btn gold" href="games">PICK A GAME</a><button class="btn" type="button" id="lhb">LONGHAUL</button></div></section>
 </main><dialog id="lhd" aria-labelledby="lht"><div class="dh"><h2 id="lht">Longhaul</h2><button type="button" class="btn ic x" aria-label="Close"></button></div>
  <p>Trivia in reverse. You get the answer, and you write a question it fits. If the answer is Saturn, you could ask which planet has the biggest rings.</p>
  <ul class="pl"><li>The rarer your question, the better the car it adds to your train.</li><li>You get <span id="lhs">1:30</span> for each one. Wrong tries cost nothing.</li><li><b>Daily:</b> seven answers, the same for everybody, once a day.</li><li><b>Endless:</b> never stops, needs an account. Run out of time and you lose your newest car.</li></ul>
  <h3>The cars</h3><ul class="rar" id="lhr"></ul>
- <div class="row"><a class="btn gold" href="longhaul.html#daily">DAILY</a><a class="btn" href="longhaul.html#endless">ENDLESS</a></div></dialog>
-<footer class="ft"><a href="rules.html">Rules</a><a href="terms.html">Terms</a><a href="privacy.html">Privacy policy</a></footer>
+ <div class="row"><a class="btn gold" href="longhaul#daily">DAILY</a><a class="btn" href="longhaul#endless">ENDLESS</a></div></dialog>
+<footer class="ft"><a href="rules">Rules</a><a href="terms">Terms</a><a href="privacy">Privacy policy</a></footer>
 
 <script src="assets/config.js"></script>
 <script src="assets/api.js"></script>
@@ -100,7 +100,7 @@ const openLH=()=>{$('lhd').showModal();$('lhd').scrollTop=0};
 $('lhb').onclick=openLH;$('gdb').onclick=()=>$('guide').scrollIntoView({behavior:SEA.still?'auto':'smooth'});
 // social buttons: links live in assets/config.js
 $('soc').append(...[['tiktok','TIKTOK','note'],['discord','DISCORD','chat']].map(([k,n,ic])=>{const u=(SITE.social||{})[k]||'',ok=/^https:\/\//.test(u),e=document.createElement(ok?'a':'span');e.className='btn'+(ok?'':' soon');if(ok){e.href=u;e.target='_blank';e.rel='noopener'}e.innerHTML=UI.icon(ic);e.append(n);if(!ok)e.append(Object.assign(document.createElement('small'),{textContent:'SOON'}));return e}));
-$('go').onclick=()=>UI.user?location.href='games.html':UI.openLogin();
+$('go').onclick=()=>UI.user?location.href='games':UI.openLogin();
 go();
 }
 </script></body></html>
