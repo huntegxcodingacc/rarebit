@@ -26,7 +26,9 @@
     {"pack":"general","prompt":"Name something you find in a bedroom","answer":"Earplugs","tier":4},
     {"pack":"general","prompt":"Name something you need a password or key for","answer":"Shed","tier":3},
     {"pack":"games","prompt":"Name a Fortnite location","answer":"Lazy Lagoon","tier":3},
-    {"pack":"games","prompt":"Name a game released in 2025","answer":"Orion Drift","tier":5}
+    {"pack":"games","prompt":"Name a game released in 2025","answer":"Orion Drift","tier":5},
+    {"pack":"general","prompt":"Name something you find in a grocery store","answer":"Liquor","also":["liqours","liquors"],"tier":4},
+    {"pack":"general","prompt":"Name a school subject","answer":"Personal Wellness","also":["wellness"],"tier":5}
   ],
   "longhaul": [
     {"answer":"Gravity Falls","question":"What cartoon has a character that looks like a *dorito/doritos","tier":3}
