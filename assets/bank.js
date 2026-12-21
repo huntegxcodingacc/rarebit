@@ -1209,6 +1209,7 @@ window.BANK = `
 6What did *Cristofori invent
 6What was first called *soft *loud in Italian
 6What *chases you in Super Mario 64
+2Name an *instrument
 @A guitar
 1What instrument has *six *strings
 1What does a *rock star play
@@ -3075,6 +3076,7 @@ window.BANK = `
 5What did Teddy *Roosevelt refuse to shoot
 6What is *Ursa Major
 6What attacked Leonardo *DiCaprio in The Revenant
+5Name an *animal with *claws
 @Pandas
 1What animal eats *bamboo
 1What is *black and white and from *China
@@ -3391,6 +3393,7 @@ window.BANK = `
 5What *network does Tor use
 6What *volcano do they make at hibachi
 6What future is *illegal to trade in the US
+3What *stinks/smells when you *cut it
 @Garlic
 1What keeps *vampires away
 1What gives you stinky *breath on bread

@@ -39,9 +39,19 @@
     {"pack":"general","prompt":"Name a soda brand","answer":"Dr Pibb","also":["pibb xtra","pibb"],"tier":4},
     {"pack":"general","prompt":"Name a type of bread or pastry","answer":"Cornetto","also":["cornetos","cornettos"],"tier":4},
     {"pack":"general","prompt":"Name something you would see in Minnesota","answer":"Spoonbridge and Cherry","also":["big spoon","giant spoon","spoon and cherry"],"tier":4},
-    {"pack":"anime","prompt":"Name an anime movie about a school club","answer":"Kuroko's Basketball The Movie: Last Game","also":["kaorukos basketball","kurokos basketball","kuroko no basket last game"],"tier":3}
+    {"pack":"anime","prompt":"Name an anime movie about a school club","answer":"Kuroko's Basketball The Movie: Last Game","also":["kaorukos basketball","kurokos basketball","kuroko no basket last game"],"tier":3},
+    {"pack":"games","prompt":"Name a Gran Turismo or Forza game","answer":"Forza Motorsport","also":["forza 1"],"tier":2},
+    {"pack":"games","prompt":"Name a game on the Nintendo 64 that came out in 1997","answer":"Mario Kart 64","also":["mario kart"],"tier":1},
+    {"pack":"games","prompt":"Name a fighting game from the 2010s","answer":"EA Sports UFC","also":["ufc","ea ufc"],"tier":2},
+    {"pack":"games","prompt":"Name a boxing or UFC game","answer":"Boxing Legends of the Ring","also":["boxing legends","legends of the ring"],"tier":5},
+    {"pack":"games","prompt":"Name a game with the word \"command\" or \"empire\" in the title","answer":"Star Wars: The Empire Strikes Back","also":["empire strikes back"],"tier":3},
+    {"pack":"games","prompt":"Name a game with a three word title","answer":"Madden NFL 27","also":["madden 27"],"tier":1},
+    {"pack":"anime","prompt":"Name something you hear or see in every anime","answer":"Baka","tier":3}
   ],
   "longhaul": [
-    {"answer":"Gravity Falls","question":"What cartoon has a character that looks like a *dorito/doritos","tier":3}
+    {"answer":"Gravity Falls","question":"What cartoon has a character that looks like a *dorito/doritos","tier":3},
+    {"answer":"A piano","question":"Name an *instrument","tier":1},
+    {"answer":"Onions","question":"What *stinks/smells when you *cut it","tier":2},
+    {"answer":"Bears","question":"Name an *animal with *claws","tier":4}
   ]
 }
