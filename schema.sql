@@ -92,6 +92,14 @@ create table if not exists public.flags (
   at timestamptz not null default now(),
   primary key (user_id, game, why)
 );
+-- players the boss trusts. They never get flagged
+create table if not exists public.bypass (
+  user_id uuid primary key references public.profiles on delete cascade,
+  added_by uuid references public.profiles on delete set null,
+  at timestamptz not null default now()
+);
+alter table public.bypass enable row level security;
+revoke all on public.bypass from anon, authenticated;
 
 -- every login, visit, answer, score, sign up and suggestion. Owners only. Kept for 30 days
 create table if not exists public.events (
@@ -291,7 +299,8 @@ $$;
 
 create or replace function public.note_flag(p_id uuid, p_game text, p_why text, p_detail text) returns void
 language sql security definer set search_path = '' as $$
-  insert into public.flags as f (user_id, game, why, detail) values (p_id, left(p_game, 20), p_why, left(p_detail, 200))
+  insert into public.flags as f (user_id, game, why, detail)
+  select p_id, left(p_game, 20), p_why, left(p_detail, 200) where not exists (select 1 from public.bypass b where b.user_id = p_id)
   on conflict (user_id, game, why) do update set detail = excluded.detail, times = f.times + 1, at = now();
 $$;
 
@@ -1416,3 +1425,28 @@ grant execute on function public.patch_notes() to anon, authenticated;
 grant execute on function public.boss_note(text, text, jsonb), public.boss_unnote(text) to authenticated;
 -- starts in beta. Does nothing if you already released
 insert into public.settings (key, value) values ('beta', jsonb_build_object('on', true, 'since', now())) on conflict do nothing;
+
+-- ---------- bypass list ----------
+create or replace function public.boss_bypass(p_id uuid, p_on boolean) returns void
+language plpgsql security definer set search_path = '' as $$
+begin
+  perform public.boss_only();
+  if not exists (select 1 from public.profiles where id = p_id) then raise exception 'That player does not exist.'; end if;
+  if p_on then
+    insert into public.bypass (user_id, added_by) values (p_id, auth.uid()) on conflict do nothing;
+    delete from public.flags where user_id = p_id;
+  else
+    delete from public.bypass where user_id = p_id;
+  end if;
+  insert into public.mod_log (actor, target, action, detail) values (auth.uid(), p_id, case when p_on then 'added to bypass' else 'removed from bypass' end, '');
+end $$;
+
+create or replace function public.boss_bypass_list() returns jsonb
+language plpgsql stable security definer set search_path = '' as $$
+begin
+  perform public.boss_only();
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'name', p.name, 'role', s.role, 'at', b.at) order by lower(p.name)), '[]'::jsonb)
+    from public.bypass b join public.profiles p on p.id = b.user_id left join public.staff s on s.user_id = b.user_id);
+end $$;
+revoke execute on function public.boss_bypass(uuid, boolean), public.boss_bypass_list() from public, anon, authenticated;
+grant execute on function public.boss_bypass(uuid, boolean), public.boss_bypass_list() to authenticated;
