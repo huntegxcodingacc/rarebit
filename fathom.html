@@ -50,7 +50,7 @@ body{background:#0d1a38}@media(max-width:860px){#dive{margin-top:232px}}
 <script src="assets/notes.js"></script>
 <script src="assets/common.js"></script>
 <script src="assets/themes.js"></script>
-<script src="assets/sea.js"></script>
+<script src="assets/sea.js"></script><script src="assets/fcore.js?v=2"></script>
 <script>
 {
 const $=id=>document.getElementById(id),DATA=window.FATHOM_DATA=window.FATHOM_DATA||{},{scene,still,K}=SEA,{beep}=UI,KEY='fathom',N=7;let SECS=25;
@@ -137,6 +137,8 @@ function judge(p,i,text){
  const z=snd(k);if(z.length<5||nums)return{};let lo=z.length>9?4:3,lh=[];for(const[n,v]of m){if(v[2]||n.length<5||/\d/.test(n)||snd(n)[0]!==z[0])continue;const d=dist(z,snd(n),lo-1);if(d<lo){if(d<(lh.d??9)){lh=[];lh.d=d}if(d===lh.d&&!lh.some(h=>h[1]===v[1]))lh.push(v)}}
  return lh.length&&lh.length<4?{ask:lh.slice(0,3)}:{};
 }
+// the newer, stricter matcher (game/fcore.js) takes over judging
+judge=FCORE(DATA).judge;
 
 // ---------- state ----------
 const FRESH=()=>({depth:0,n:0,best:0,bestN:0,log:[],cur:'',pool:[],asked:{},miss:[]});
@@ -205,7 +207,7 @@ $('ask').onsubmit=e=>{
  typed=text;const s=S[pack.id],j=judge(pack.id,pi(q),text);
  if(j.hit)return accept(j.hit,q);
  if(j.ask){const old=mode==='endless'&&s.asked[q]||[],o=j.ask.filter(x=>!old.includes(x[1]));if(!o.length)return nope(`You already used ${j.ask[0][1]} here.`);return gift?accept(o[0],q):ask(o,q)}
- if(j.many)return nope(`${j.many} answers match that. Type a bit more.`);
+ if(j.many)return nope(j.many===1?'Type the full name.':`${j.many} answers have that in them. Be more specific.`);
  if(j.real)return nope(`${j.real} does not fit this one.`);
  if(!gift)s.miss.push({a:text,q,d:Date.now()});lastTry={q:text.slice(0,120),ok:0};shout();s.miss=s.miss.slice(-200);save();nope('Not in the database. Try another.');
 };
