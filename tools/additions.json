@@ -46,7 +46,15 @@
     {"pack":"games","prompt":"Name a boxing or UFC game","answer":"Boxing Legends of the Ring","also":["boxing legends","legends of the ring"],"tier":5},
     {"pack":"games","prompt":"Name a game with the word \"command\" or \"empire\" in the title","answer":"Star Wars: The Empire Strikes Back","also":["empire strikes back"],"tier":3},
     {"pack":"games","prompt":"Name a game with a three word title","answer":"Madden NFL 27","also":["madden 27"],"tier":1},
-    {"pack":"anime","prompt":"Name something you hear or see in every anime","answer":"Baka","tier":3}
+    {"pack":"anime","prompt":"Name something you hear or see in every anime","answer":"Baka","tier":3},
+    {"pack":"general","prompt":"Name a dog breed","answer":"Bernese Mountain Dog","also":["burnes mountar dog"],"tier":3},
+    {"pack":"general","prompt":"Name an Avatar: The Last Airbender or Korra character","answer":"Aang","also":["ang","aing"],"tier":0},
+    {"pack":"general","prompt":"Name a fish or shark species","answer":"Cookiecutter Shark","also":["cookie cutter shark","cookie cutter"],"tier":4},
+    {"pack":"general","prompt":"Name an element with a one letter symbol","answer":"Potassium","also":["k"],"tier":2},
+    {"pack":"general","prompt":"Name an element with a one letter symbol","answer":"Phosphorus","also":["p"],"tier":3},
+    {"pack":"pokemon","prompt":"Name a Pokemon with \"ar\" in its name","answer":"Armarouge","also":["armorage"],"tier":2},
+    {"pack":"pokemon","prompt":"Name a word you see in a Pokemon battle","answer":"Used","also":["use"],"tier":1},
+    {"pack":"pokemon","prompt":"Name a word you see in a Pokemon battle","answer":"Quick Attack","also":["quiick attack"],"tier":3}
   ],
   "longhaul": [
     {"answer":"Gravity Falls","question":"What cartoon has a character that looks like a *dorito/doritos","tier":3},
