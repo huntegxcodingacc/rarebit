@@ -100,5 +100,5 @@ function LHCORE(BANK, N = 7) {
   const deal = (c, rnd = Math.random) => { const n = {}; bank.forEach(v => n[v.cat] = (n[v.cat] || 0) + 1); return [...bank].filter(([, v]) => !c || v.cat === c).map(([a, v]) => [-Math.log(1 - rnd()) * Math.sqrt(n[v.cat]), a]).sort((a, b) => b[0] - a[0]).map(x => x[1]) };
   return {bank, cats, norm, leaks, find, judge, add, off, dailySet, deal};
 }
-root.LHCORE = LHCORE; if (typeof module === 'object' && module.exports) module.exports = LHCORE; else root.LONGHAUL = LHCORE(root.BANK);
+root.LHCORE = LHCORE; if (typeof module === 'object' && module.exports) module.exports = LHCORE; else if (typeof root.BANK === 'string') root.LONGHAUL = LHCORE(root.BANK);
 })(typeof window === 'object' ? window : globalThis);

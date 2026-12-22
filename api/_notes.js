@@ -1,6 +1,6 @@
 // Patch notes that came with the site. Newest goes on top. Edits from the control room live in the database, see notes.js
 module.exports = [
-  {id: '2026-12-22', date: 'Version 0.10, the big one, December 22, 2026', list: {
+  {id: '2026-12-22z', date: 'Version 0.10, the big one, December 22, 2026', list: {
     'NEW': [
       'Ten new Fathom games: Movies, TV Shows, Music, Sports, Animals, Food and Drinks, Geography, Minecraft, Superheroes and History. Over 11,000 new prompts, each game with its own daily, endless and leaderboard.',
       'Every new game has its own place to dig down through. Movies start outside a theater, Minecraft goes through dirt and stone, History starts at the pyramids.',
@@ -12,7 +12,7 @@ module.exports = [
       'Plans: Basic and Pro, with banners, animated pictures, shiny names and a Pro chat. Every game stays free.',
       'See something bad on a profile? Press REPORT on it.',
     ],
-    'CHANGED': [
+    'BETTER': [
       'The server checks every answer and score now, so faking one got a lot harder.',
       'Longhaul moved to the top of the games page.',
       'The rules, terms and privacy policy cover profiles, coins and plans now, so you get asked to agree again.',

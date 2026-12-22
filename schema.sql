@@ -1890,6 +1890,34 @@ begin
   perform realtime.send('{}'::jsonb, 'status', 'play:' || p_id, true);
   return jsonb_build_object('tier', public.tier_of(p_id), 'coins', coalesce((select coins from public.wallets where user_id = p_id), 0), 'plans', (select coalesce(jsonb_agg(jsonb_build_array(tier, until)), '[]'::jsonb) from public.plans where user_id = p_id and until > now()));
 end $$;
+-- hints go up or down by the amount. A theme or effect is owned or not, so 1 or more gives it and a minus takes it back
+create or replace function public.boss_item(p_id uuid, p_item text, p_count int) returns jsonb
+language plpgsql security definer set search_path = '' as $$
+declare label text;
+begin
+  perform public.boss_only();
+  if not exists (select 1 from public.profiles where id = p_id) then raise exception 'That player does not exist.'; end if;
+  if coalesce(p_count, 0) = 0 or abs(p_count) > 1000 then raise exception 'The amount is 1 to 1000, or a minus to take some away.'; end if;
+  if p_item in ('basic', 'ultra', 'mega') then
+    insert into public.wallets (user_id) values (p_id) on conflict do nothing;
+    update public.wallets set basic = case when p_item = 'basic' then greatest(0, basic + p_count) else basic end, ultra = case when p_item = 'ultra' then greatest(0, ultra + p_count) else ultra end,
+      mega = case when p_item = 'mega' then greatest(0, mega + p_count) else mega end where user_id = p_id;
+    label := p_count || ' ' || case p_item when 'basic' then 'hints' else p_item || ' hints' end;
+  else
+    select name into label from public.items where id = p_item and rarity not in ('basic', 'pro');
+    if label is null then raise exception 'That item does not exist.'; end if;
+    if p_count > 0 then
+      insert into public.owned (user_id, item) values (p_id, p_item) on conflict do nothing;
+      if not found then raise exception 'They already have that.'; end if;
+    else
+      delete from public.owned where user_id = p_id and item = p_item;
+      if not found then raise exception 'They do not have that.'; end if;
+    end if;
+  end if;
+  insert into public.mod_log (actor, target, action, detail) values (auth.uid(), p_id, case when p_count > 0 then 'gave them an item' else 'took an item' end, label);
+  perform realtime.send('{}'::jsonb, 'status', 'play:' || p_id, true);
+  return (select jsonb_build_object('basic', coalesce(max(w.basic), 0), 'ultra', coalesce(max(w.ultra), 0), 'mega', coalesce(max(w.mega), 0)) from public.wallets w where w.user_id = p_id);
+end $$;
 create or replace function public.boss_match(p_txn text, p_name text) returns void
 language plpgsql security definer set search_path = '' as $$
 declare u uuid;
@@ -1911,6 +1939,8 @@ end $$;
 insert into public.bad_words (word) select w from unnest(string_to_array(convert_from(decode('YWNyb3RvbW9waGlsaWEgYW5pbGluZ3VzIGFwZXNoaXQgYXJzZWhvbGUgYXNzaG9sZSBhc3NtdW5jaCBhdXRvZXJvdGljIGJhYmVsYW5kIGJhbmdicm9zIGJhbmdidXMgYmFyZWJhY2sgYmFzdGFyZG8gYmJ3IGJkc20gYmVhbmVyIGJlYW5lcnMgYmVhc3RpYWxpdHkgYmVzdGlhbGl0eSBibG93am9iIGJsdW1wa2luIGJvbGxvY2tzIGJvbmVyIGJvb2IgYm9vYnMgYnVra2FrZSBidWxsZHlrZSBidW5naG9sZSBidXN0eSBidXR0Y2hlZWtzIGNhbWdpcmwgY2Ftc2x1dCBjYW13aG9yZSBjYXJwZXRtdW5jaGVyIGNpYWxpcyBjaXJjbGVqZXJrIGNsaXQgY2xpdG9yaXMgY2x1c3RlcmZ1Y2sgY29jayBjb2NrcyBjb29uIGNvb25zIGNvcHJvbGFnbmlhIGNvcHJvcGhpbGlhIGNvcm5ob2xlIGNyZWFtcGllIGN1bSBjdW1taW5nIGN1bXNob3QgY3Vtc2hvdHMgY3VubmlsaW5ndXMgY3VudCBkYXJraWUgZGF0ZXJhcGUgZGVlcHRocm9hdCBkZW5kcm9waGlsaWEgZGlsZG8gZGluZ2xlYmVycmllcyBkaW5nbGViZXJyeSBkb2dnaWVzdHlsZSBkb2dneXN0eWxlIGRvbGNldHQgZG9tbWVzIGR2ZGEgZWNjaGkgZWphY3VsYXRpb24gZXJvdGljIGVyb3Rpc20gZmFnIGZhZ2dvdCBmYWdnb3RzIGZlbGNoIGZlbGxhdGlvIGZlbWRvbSBmaWdnaW5nIGZpbmdlcmJhbmcgZmluZ2VyaW5nIGZvb3Rqb2IgZnJvdHRpbmcgZnVjayBmdWNraW4gZnVja2luZyBmdWNrdGFyZHMgZnVkZ2VwYWNrZXIgZnV0YW5hcmkgZ2FuZ2JhbmcgZ2VuaXRhbHMgZ29hdGN4IGdvYXRzZSBnb29kcG9vcCBnb3JlZ2FzbSBndXJvIGhhbmRqb2IgaGVudGFpIGhvbW9lcm90aWMgaG9ybnkgaHVtcGluZyBpbmNlc3QgamFpbGJhaXQgamlnYWJvbyBqaWdnYWJvbyBqaWdnZXJib28gaml6eiBraWtlIGtpbmtzdGVyIGxpdmVzZXggbG9saXRhIGxvdmVtYWtpbmcgbWFzdHVyYmF0ZSBtYXN0dXJiYXRpbmcgbWFzdHVyYmF0aW9uIG1pbGYgbW9uZyBtb3RoZXJmdWNrZXIgbXVmZmRpdmluZyBuYW1ibGEgbmF3YXNoaSBuZWdybyBuZW9uYXppIG5pZ2dhIG5pZ2dhcyBuaWdnZXIgbmltcGhvbWFuaWEgbmlwcGxlIG5pcHBsZXMgbnNmdyBudXR0ZW4gbnltcGhvIG55bXBob21hbmlhIG9jdG9wdXNzeSBvcmdhc20gb3JneSBwYWVkb3BoaWxlIHBha2kgcGVkb2JlYXIgcGVkb3BoaWxlIHBlZ2dpbmcgcGVuaXMgcGlzc2luZyBwaXNzcGlnIHBvb24gcG9vbnRhbmcgcG9vcGNodXRlIHBvcm4gcG9ybm8gcG9ybm9ncmFwaHkgcHRoYyBwdW5hbnkgcHVzc3kgcXVlYWYgcXVlZWYgcmFnaGVhZCByYXBlIHJhcGluZyByYXBpc3QgcmVjdHVtIHJpbWpvYiByaW1taW5nIHNhZGlzbSBzYW50b3J1bSBzY2F0IHNjaGxvbmcgc2Npc3NvcmluZyBzZW1lbiBzZXhjYW0gc2V4byBzaGVtYWxlIHNoaWJhcmkgc2hpdGJsaW1wIHNocmltcGluZyBza2VldCBzbGFudGV5ZSBzbHV0IHNsdXRzIHNub3diYWxsaW5nIHNvZG9taXplIHNvZG9teSBzcGFzdGljIHNwaWMgc3Bvb2dlIHN0cmFwcGFkbyB0aHJvYXRpbmcgdGh1bWJ6aWxsYSB0aXQgdGl0cyB0aXR0aWVzIHRpdHR5IHRvd2VsaGVhZCB0cmFubnkgdHJpYmFkaXNtIHR1YmdpcmwgdHVzaHkgdHdhdCB0d2lua2llIHVwc2tpcnQgdmFnaW5hIHZpYWdyYSB2b3JhcmVwaGlsaWEgdm95dWVyIHZ1bHZhIHdhbmsgd2V0YmFjayB3aG9yZSB3b3JsZHNleCB4eHggeWFvaSB6b29waGlsaWE=', 'base64'), 'utf8'), ' ')) w where not exists (select 1 from public.bad_words);
 revoke execute on function public.shop_rules(), public.here_day(), public.tier_of(uuid), public.can_wear(uuid, text), public.pay_coins(uuid, int, text, text), public.charge(uuid, int, text), public.give_plan(uuid, text, int, text), public.plan_coins(uuid), public.pay_code(uuid), public.use_payment(text, uuid), public.kofi_paid(jsonb), public.shop_today(), public.my_wallet(), public.shop(), public.buy_item(text), public.buy_hint(text, int), public.use_hint(uuid, text, text), public.foul(text), public.can_upload(text), public.my_file(text), public.save_page(jsonb), public.look(uuid), public.looks(uuid[]), public.player_page(text), public.send_report(uuid, text, bigint, text), public.staff_reports(text), public.staff_strip(uuid, text, bigint, boolean), public.chat_ok(), public.chat_list(bigint), public.send_chat(text), public.boss_money(), public.boss_money_set(text, jsonb), public.boss_give(uuid, text, int, int), public.boss_match(text, text) from public, anon, authenticated;
 grant execute on function public.my_wallet(), public.buy_item(text), public.buy_hint(text, int), public.can_upload(text), public.my_file(text), public.save_page(jsonb), public.send_report(uuid, text, bigint, text), public.staff_reports(text), public.staff_strip(uuid, text, bigint, boolean), public.chat_list(bigint), public.send_chat(text), public.boss_money(), public.boss_money_set(text, jsonb), public.boss_give(uuid, text, int, int), public.boss_match(text, text) to authenticated;
+revoke execute on function public.boss_item(uuid, text, int) from public, anon, authenticated;
+grant execute on function public.boss_item(uuid, text, int) to authenticated;
 grant execute on function public.kofi_paid(jsonb), public.shop(), public.looks(uuid[]), public.player_page(text) to anon, authenticated;
 
 -- ---------- the play server ----------
