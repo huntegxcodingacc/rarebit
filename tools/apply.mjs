@@ -2,12 +2,13 @@
 // Safe to run again: anything already in the games is skipped. One bad entry stops the whole run before any file is written.
 import fs from 'fs';import path from 'path';import {fileURLToPath} from 'url';
 const root=path.join(path.dirname(fileURLToPath(import.meta.url)),'..'),f=p=>path.join(root,p),read=p=>fs.readFileSync(f(p),'utf8');
+const PACKS=['general','pokemon','anime','games','movies','tv','music','sports','animals','food','geography','minecraft','heroes','history'];
 const add=JSON.parse(read('tools/additions.json')),bad=[],out={};let n=0,had=0;
 const key=s=>String(s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]+/gu,'');
 const clean=(s,max,w)=>{if(typeof s!=='string'||s!==s.trim()||!s||s.length>max||/[<>`\\$\n\r\t]/.test(s)||/https?:|www\./i.test(s)){bad.push(`${w}: bad text ${JSON.stringify(s)}`);return false}return true};
 const tier=(t,w)=>Number.isInteger(t)&&t>=0&&t<=5||(bad.push(`${w}: tier must be 0 (obvious) to 5 (almost nobody)`),false);
 // ---------- Fathom: {"pack":"general","prompt":"Name a fruit","answer":"Yuzu","also":["yuzu fruit"],"tier":4} ----------
-for(const id of['general','pokemon','anime','games']){
+for(const id of PACKS){
  const file=`assets/packs/${id}.js`,src=read(file),at=src.indexOf('={',src.indexOf(').'+id))+1,P=JSON.parse(src.slice(at).trim().replace(/;$/,'')),head=src.slice(0,at),tail=/;\s*$/.exec(src)?src.slice(src.lastIndexOf(';')):'';let hit=0;
  for(const x of(add.fathom||[]).filter(x=>x.pack===id)){const w=`${id} / ${x.prompt}`,q=P.p.find(q=>q[0]===x.prompt);if(!q){bad.push(w+': no such prompt');continue}
   const also=x.also||[];if(![x.answer,...also].every(s=>clean(s,70,w)&&(!s.includes('=')||(bad.push(w+': no = allowed'),false)))||!tier(x.tier,w))continue;
@@ -17,7 +18,7 @@ for(const id of['general','pokemon','anime','games']){
   const i=q[1][t].findIndex(same),v=q[1][t][i],fresh=also.filter(a=>!names(v).some(b=>key(b)===key(a)));if(!fresh.length){had++;continue}
   if(typeof v==='number')P.e[v]=[...names(v),...fresh].join('=');else q[1][t][i]=[...names(v),...fresh].join('=');hit++}
  n+=hit;if(hit)out[file]=head+JSON.stringify(P)+tail}
-for(const x of add.fathom||[])if(!['general','pokemon','anime','games'].includes(x.pack))bad.push('no such pack: '+x.pack);
+for(const x of add.fathom||[])if(!PACKS.includes(x.pack))bad.push('no such pack: '+x.pack);
 // ---------- Longhaul: {"answer":"Saturn","question":"Which planet has *Titan","tier":3} ----------
 const load=bank=>{const w={};new Function('window',bank+'\n'+read('assets/match.js'))(w);return w.LONGHAUL};let bank=read('assets/bank.js'),L=load(bank),hit=0;
 for(const x of add.longhaul||[]){const w=`longhaul / ${x.answer}`,a=L.bank.get(x.answer);if(!a){bad.push(w+': no such answer');continue}

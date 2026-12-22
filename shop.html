@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shop: Rarebit</title>
+<meta name="description" content="Profile themes, picture effects and hints. New stock every day.">
+<link rel="icon" href="assets/icon.svg">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<meta property="og:title" content="Shop: Rarebit">
+<meta property="og:description" content="Profile themes, picture effects and hints. New stock every day.">
+<meta property="og:image" content="https://rarebit-gold.vercel.app/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="assets/ui.css">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")||""}catch(e){}</script>
+<style>.site .tab{min-width:0}.home{display:inline-flex;align-items:center;gap:10px;color:#fdf3d8;text-decoration:none;font:400 26px/48px Silkscreen,monospace;text-shadow:2px 0 0 var(--ink),-2px 0 0 var(--ink),0 2px 0 var(--ink),0 -2px 0 var(--ink),2px 4px 0 var(--ink),-2px 4px 0 var(--ink)}.home b{font-weight:400;color:var(--amber)}.lp{max-width:1080px}.site .lp h1{font-size:36px;color:var(--text);text-shadow:none;margin:6px 0 10px}.lp h2{margin:26px 0 12px}.coin{display:inline-flex;align-items:center;gap:10px;background:#0a0912;color:var(--amber);font:400 22px/1 Silkscreen,monospace;padding:12px 16px}.coin::before{content:"";width:14px;height:18px;background:#ffc83a;box-shadow:inset -4px 0 0 #b87a14,0 0 0 3px #000}
+.lg2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px}.it{background:var(--paper2);box-shadow:inset 0 0 0 4px var(--ink);padding:14px;display:flex;flex-direction:column;gap:10px}.it .pv{position:relative;height:150px;background:#0a0912;display:grid;place-items:center;overflow:hidden;box-shadow:0 0 0 4px var(--ink);margin:4px}.it .pv>canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;display:block}.it h3{margin:4px 0 0}.it .btn{margin:auto 4px 4px}.it p{margin:0;font-size:20px}.rr{font:400 15px/1 Silkscreen,monospace;color:#fff;background:var(--ink);border-left:10px solid var(--c);padding:7px 10px;align-self:flex-start}
+.lp a:not(.btn),.cht .fine a{color:inherit}.sayl{min-height:30px;margin:12px 0}.fine{font-size:20px}@media(max-width:860px){.lg2{grid-template-columns:1fr 1fr;gap:16px}}@media(max-width:520px){.lg2{grid-template-columns:1fr}}
+.top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}#left{font:400 20px/1 Silkscreen,monospace}summary{cursor:pointer;font:400 18px/44px Silkscreen,monospace}.od{list-style:none;padding:0;margin:12px 0}.od li{display:grid;grid-template-columns:190px 130px 1fr;gap:12px;align-items:center;padding:6px 0}.lo2 li{grid-template-columns:70px minmax(0,1fr) auto}.lo2 li span{text-align:left}.lo2 em{font-style:normal}@media(max-width:520px){.od li{grid-template-columns:150px 1fr}.od li span:last-child{display:none}}</style></head><body class="site">
+<canvas id="sky" aria-hidden="true"></canvas>
+<header>
+ <nav class="l" aria-label="Site"><button class="btn ic" id="snd" aria-label="Sound"></button><a class="btn tab" href="games"><svg class="i" data-i="pad"></svg>GAMES</a><a class="btn tab" href="plans"><svg class="i" data-i="star"></svg>PLANS</a><a class="btn tab" href="shop" aria-current="page"><svg class="i" data-i="bag"></svg>SHOP</a><a class="btn tab" href="donate"><svg class="i" data-i="heart"></svg>DONATE</a><button class="btn tab" id="idea" type="button"><svg class="i" data-i="bulb"></svg><span>SUGGEST</span></button></nav>
+ <div class="mid"><a class="home" href="/"><img src="assets/logo.svg" alt="" width="48" height="48"><span><b>RARE</b>BIT</span></a></div>
+ <div class="r"><button class="btn gold" id="who"><svg class="i" data-i="user"></svg>ACCOUNT</button></div>
+</header>
+<main class="page lp"><section class="tick px">
+ <div class="th"><span>SHOP</span></div><div class="top"><h1>Today's shop</h1><span class="coin" id="coins" hidden></span></div>
+ <p>New themes and effects in <b id="left">--:--:--</b>. Everybody sees the same ones.</p><p class="sayl" id="say" role="status"></p>
+ <h2>Profile themes</h2><div class="lg2" id="th"></div><h2>Picture effects</h2><div class="lg2" id="fx"></div>
+ <h2>Hints</h2><p>They work in endless only. A run that used one gets a small mark on the leaderboard.</p><div class="lg2" id="hi"></div>
+ <h2>How to get coins</h2><ul class="pl" id="earn"></ul><details><summary>Chances</summary><p>Every spot in the shop rolls on its own, once a day.</p><ul class="od" id="odds"></ul></details>
+ <div id="lg" hidden><h2>Your last coins</h2><ul class="list lo2" id="log"></ul></div>
+ <p class="fine">Coins only come from playing and plans. They have no cash value and cannot be bought, sold, traded or refunded.</p>
+</section></main>
+<footer class="ft"><a href="rules">Rules</a><a href="terms">Terms</a><a href="privacy">Privacy policy</a></footer>
+
+<script src="assets/config.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/notes.js"></script>
+<script src="assets/common.js"></script>
+<script src="assets/themes.js"></script>
+<script src="assets/sea.js"></script>
+<script src="assets/looks.js"></script>
+<script>
+{
+const ib=document.getElementById("idea");if(API.ideas)ib.onclick=UI.suggest;else ib.hidden=true;
+if(!API.look){document.querySelector('main').textContent='This needs the real site.'}
+const el=(t,v,c)=>{const e=document.createElement(t);if(v!==undefined)e.textContent=v;if(c)e.className=c;return e},btn=(v,f,c='btn')=>{const b=el('button',v,c);b.type='button';b.onclick=f;return b};
+const $=id=>document.getElementById(id),cv=$('sky'),cx=cv.getContext('2d');let W,H,px;
+const size=()=>{const b=cv.getBoundingClientRect();px=innerWidth<=860?2:Math.max(2,Math.round(b.height/270));W=cv.width=Math.ceil(b.width/px);H=cv.height=Math.ceil(b.height/px);SEA.reset();if(SEA.still)frame(0)};
+const go=()=>{addEventListener('resize',size);addEventListener('theme',size);size();if(SEA.still)return;let p=0;const l=n=>{requestAnimationFrame(l);if(n-p<33)return;p=n;frame(n/1000)};requestAnimationFrame(l)};
+const frame=t=>SEA.scene(cx,W,H,PACKS[2],4200,t,innerWidth<=860?W*.5:W*.12,true);go();
+let s=null,w=null,sure='',busy=false;const say=t=>$('say').textContent=t;
+async function buy(id,name,price,f){if(busy)return;if(!UI.user)return UI.openLogin();if(w.coins<price)return say(`You need ${price-w.coins} more coins for that.`);if(sure!==id){sure=id;setTimeout(()=>{if(sure===id){sure='';acts()}},3500);return acts()}
+ sure='';busy=true;acts();try{await f();say(`You got ${name}.`);UI.beep([[523,.08],[784,.15]])}catch(e){say(e.message)}await UI.loadWallet();busy=false;acts()}
+const A=new Map();
+function acts(){for(const[b,f]of A)f(b);$('coins').hidden=!w;if(w){$('coins').textContent=w.coins;$('lg').hidden=!w.log.length;$('log').replaceChildren(...w.log.map(([n,y,at])=>{const li=el('li');li.append(el('b',(n>0?'+':'')+n),el('span',y),el('em',new Date(at).toLocaleDateString('en-US',{month:'short',day:'numeric'})));return li}))}}
+function card(it){const d=el('article',undefined,'it'),p=el('div',undefined,'pv'),r=LOOKS.RAR[it.rarity]||['',''],tag=el('span',r[0],'rr');tag.style.setProperty('--c',r[1]);if(it.kind==='theme'){const c=el('canvas');p.append(c)}else p.append(LOOKS.avatar({effect:it.id},UI.user?UI.user.name:'rarebit',76));
+ const b=btn('',()=>w&&w.owned.includes(it.id)?location.href='/profile#edit':w&&w.tier!=='pro'?location.href='/plans':buy(it.id,it.name,it.price,()=>API.look.buyItem(it.id)),'btn gold');
+ A.set(b,b=>{const own=w&&w.owned.includes(it.id);b.disabled=busy;b.textContent=own?'YOU HAVE IT':w&&w.tier!=='pro'?`PRO ONLY, ${it.price}`:sure===it.id?`PAY ${it.price}?`:it.price+' COINS';b.classList.toggle('gold',!own)});d.append(p,el('h3',it.name),tag,b);return d}
+function draw(){A.clear();const r=s.rules;for(const[k,id]of[['theme','th'],['effect','fx']]){const l=s.items.filter(x=>x.kind===k);$(id).replaceChildren(...(l.length?l.map(card):[el('p','Nothing today.')]))}
+ document.querySelectorAll('#th .pv canvas').forEach((c,i)=>LOOKS.theme(c,s.items.filter(x=>x.kind==='theme')[i].id,true));
+ $('hi').replaceChildren(...[['basic','Hint','A small clue.',r.hint],['ultra','Ultra hint','Points you the right way.',r.ultra],['mega','Mega hint','Almost the whole answer, with letters missing.',r.mega]].map(([k,n,t,c])=>{const d=el('article',undefined,'it'),h=el('p'),b=btn('',()=>buy(k,(k==='ultra'?'an ':'a ')+n.toLowerCase(),c,()=>API.look.buyHint(k,1)),'btn gold');A.set(b,b=>{b.disabled=busy;b.textContent=sure===k?`PAY ${c}?`:c+' COINS';h.textContent=w?'You have '+w[k]+'.':''});d.append(el('h3',n),el('p',t),h,b);return d}));
+ $('earn').replaceChildren(...[`Show up: ${r.login} a day`,`Finish a daily: ${r.daily} each, for your first ${r.daily_max} of the day`,`Get 20 right answers in endless in one day: ${r.run}`,`Basic: ${r.basic_coins} a month`,`Pro: ${r.pro_coins} a month`].map(x=>el('li',x)));
+ const K=['common','uncommon','rare','epic','legendary','insane'],sum=K.reduce((n,k)=>n+r['odds_'+k],0);$('odds').replaceChildren(...K.map(k=>{const li=el('li'),t=el('span',LOOKS.RAR[k][0],'rr');t.style.setProperty('--c',LOOKS.RAR[k][1]);const v=r['odds_'+k]/sum*100;li.append(t,el('b',(v>=1?+v.toFixed(1):+v.toPrecision(2)).toLocaleString('en-US',{maximumFractionDigits:8})+'%'),el('span',r['price_'+k]+' coins'));return li}));acts()}
+const load=()=>API.look.shop().then(x=>{s=x;draw()}).catch(e=>say(e.message));if(API.look)load();
+UI.onWallet(x=>{w=x;if(s)acts()});UI.onUser(()=>{if(s)draw()});
+let again=0;setInterval(()=>{if(!s)return;const q=Math.max(0,(new Date(s.ends)-Date.now())/1000|0);$('left').textContent=[q/3600,q/60%60,q%60].map(v=>String(v|0).padStart(2,'0')).join(':');if(!q&&Date.now()>again){again=Date.now()+15000;load()}},500);
+}
+</script></body></html>

@@ -29,7 +29,7 @@
 @media(max-width:860px){.tag{font-size:24px;margin:22px 0 22px}.big{font-size:32px;padding-inline:36px}.big.long{font-size:20px;padding-inline:22px;line-height:1.25}}</style></head><body class="site">
 <canvas id="sky" aria-hidden="true"></canvas>
 <header>
- <nav class="l" aria-label="Site"><button class="btn ic" id="snd" aria-label="Sound"></button><a class="btn tab" href="games"><svg class="i" data-i="pad"></svg>GAMES</a><a class="btn tab" href="donate"><svg class="i" data-i="heart"></svg>DONATE</a><button class="btn tab" id="idea" type="button"><svg class="i" data-i="bulb"></svg><span>SUGGEST</span></button></nav>
+ <nav class="l" aria-label="Site"><button class="btn ic" id="snd" aria-label="Sound"></button><a class="btn tab" href="games"><svg class="i" data-i="pad"></svg>GAMES</a><a class="btn tab" href="plans"><svg class="i" data-i="star"></svg>PLANS</a><a class="btn tab" href="shop"><svg class="i" data-i="bag"></svg>SHOP</a><a class="btn tab" href="donate"><svg class="i" data-i="heart"></svg>DONATE</a><button class="btn tab" id="idea" type="button"><svg class="i" data-i="bulb"></svg><span>SUGGEST</span></button></nav>
  <div class="mid"></div>
  <div class="r"><button class="btn gold" id="who"><svg class="i" data-i="user"></svg>ACCOUNT</button></div>
 </header>
@@ -81,7 +81,7 @@ function frame(t){
  // lamps and a string of lights along the rail
  for(let x=((W/2|0)%64)-32;x<W+64;x+=64){R(INK,x-1,deck-30,3,29);R('#4a4658',x,deck-29,1,28);R(INK,x-4,deck-35,9,7);R('#ffe9a3',x-3,deck-34,7,5);cx.globalAlpha=.13+.03*Math.sin(t*3+x);for(let q=-12;q<=12;q+=2){const w=Math.sqrt(150-q*q)|0;R('#ffe9a3',x-w,deck-32+q,w*2,2)}cx.globalAlpha=1;for(let k=1;k<8;k++){const s=k/8,y=deck-28+Math.sin(s*Math.PI)*9;R(INK,x+k*8,y,1,2);R((k+(t*1.5|0))%3?(THEME.d?THEME.d.lights:['#ff8a6a','#8fdcea','#ffd873'])[k%3]:'#fff8d8',x+k*8-1,y+2,3,3)}}
  // diving bells hang from the deck
- PACKS.forEach((p,i)=>{const x=W*(.14+i*.24)|0,y=top+8+(i%2)*14+Math.sin(t*.8+i*1.7)*3|0;R(INK,x-1,deck+6,2,y-deck);cx.drawImage(SEA.look(p).bell,x-22,y);THEME.hat(cx,x+1,y+10)});
+ [0,4,6,11].map(i=>PACKS[i]).forEach((p,i)=>{const x=W*(.14+i*.24)|0,y=top+8+(i%2)*14+Math.sin(t*.8+i*1.7)*3|0;R(INK,x-1,deck+6,2,y-deck);cx.drawImage(SEA.look(p).bell,x-22,y);THEME.hat(cx,x+1,y+10)});
  if(THEME.d){if(THEME.d.snow)for(let x=0;x<W;x+=3){const q=1+SEA.hash(x)*2|0;R('#fff',x,deck-1-q,3,q+1);R('#d8e6f8',x,deck,3,1+(x%2))}const q=THEME.prop();for(let x=((W/2|0)%128)-128;x<W+64;x+=128)cx.drawImage(q,x-(q.width>>1),deck-1-q.height)}
  // train
  const n=ORDER.length,len=n*(CW+1)+ENG[0].width,x=SEA.still?W*.8-ENG[0].width:((t*26+W*.55+len)%(W+len+60))-ENG[0].width,f=(t*9|0)&1;

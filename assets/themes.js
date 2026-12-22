@@ -52,7 +52,9 @@ function trim(s,hat){const d=D_();if(!d)return s;let m=done.get(s);if(!m)done.se
  return m[k]=mk(w,h+up,(r,x)=>{x.drawImage(s,0,up);for(let a=0;a<w;a++){let y=0;while(y<h&&px[(y*w+a)*4+3]<200)y++;if(y>=h*.6)continue;if(d.snow){r('#fff',a,y+up-1,1,2);r('#cfe0f4',a,y+up+1,1,hash(a*7+w)>.55?2:1)}if(a%5===2)r(d.lights[(a/5|0)%3],a,y+up+(d.snow?4:2)+((a/5|0)&1),2,2)}if(hat)x.drawImage(hats[d.hat],3,up+6-hats[d.hat].height)})}
 let T0=null;
 function train(T){if(!T)return;T0=T0||{c:T.CARS.map(a=>[...a]),e:[...T.ENG]};T0.c.forEach((a,i)=>T.CARS[i]=a.map(s=>trim(s)));T0.e.forEach((s,i)=>T.ENG[i]=trim(s,1))}
-function pack(p){const d=D_();if(!d)return p;const t=p._t||(p._t={});return t[id]||(t[id]={...p,_l:null,_t:null,sky:d.sky,sea:p.sea.map((c,i)=>mix(c,d.sea[i],.6)),rock:mix(p.rock,d.rock,.7),rock2:mix(p.rock2,d.rock2,d.snow?.45:.7),drift:d.drift,night:!!d.night,moon:!!d.moon})}
+// the newer games dig through their own ground, so the holiday only colors the sky there
+const dry=p=>!!window.SEA&&SEA.dry(p)&&p.id!=='geography';
+function pack(p){const d=D_();if(!d)return p;const t=p._t||(p._t={});return t[id]||(t[id]={...p,_l:null,_t:null,sky:d.sky,sea:p.sea.map((c,i)=>mix(c,d.sea[i],dry(p)?.12:.6)),rock:mix(p.rock,d.rock,dry(p)?.15:.7),rock2:mix(p.rock2,d.rock2,dry(p)?.15:d.snow?.45:.7),snow:!!d.snow,drift:d.drift,night:!!d.night,moon:!!d.moon})}
 const dress=()=>{document.documentElement.dataset.theme=id;document.querySelectorAll('img[src*="assets/logo"]').forEach(i=>i.src='/assets/logo'+(id?'-'+id:'')+'.svg')};
 function set(n){n=D[n]?n:'';if(n===id)return;id=n;try{localStorage.setItem('theme',n)}catch(e){}dress();train(window.TRAIN);dispatchEvent(new Event('theme'))}
 try{const n=localStorage.getItem('theme');if(D[n])id=n}catch(e){}

@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plans: Rarebit</title>
+<meta name="description" content="Basic and Pro: banners, animated pictures, profile themes, coins and more.">
+<link rel="icon" href="assets/icon.svg">
+<link rel="apple-touch-icon" href="assets/icon-180.png">
+<meta property="og:title" content="Plans: Rarebit">
+<meta property="og:description" content="Basic and Pro: banners, animated pictures, profile themes, coins and more.">
+<meta property="og:image" content="https://rarebit-gold.vercel.app/assets/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="assets/ui.css">
+<script>try{document.documentElement.dataset.theme=localStorage.getItem("theme")||""}catch(e){}</script>
+<style>.site .tab{min-width:0}.home{display:inline-flex;align-items:center;gap:10px;color:#fdf3d8;text-decoration:none;font:400 26px/48px Silkscreen,monospace;text-shadow:2px 0 0 var(--ink),-2px 0 0 var(--ink),0 2px 0 var(--ink),0 -2px 0 var(--ink),2px 4px 0 var(--ink),-2px 4px 0 var(--ink)}.home b{font-weight:400;color:var(--amber)}.lp{max-width:1080px}.site .lp h1{font-size:36px;color:var(--text);text-shadow:none;margin:6px 0 10px}.lp h2{margin:26px 0 12px}.coin{display:inline-flex;align-items:center;gap:10px;background:#0a0912;color:var(--amber);font:400 22px/1 Silkscreen,monospace;padding:12px 16px}.coin::before{content:"";width:14px;height:18px;background:#ffc83a;box-shadow:inset -4px 0 0 #b87a14,0 0 0 3px #000}
+.lg2{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:26px}.it{background:var(--paper2);box-shadow:inset 0 0 0 4px var(--ink);padding:14px;display:flex;flex-direction:column;gap:10px}.it .pv{position:relative;height:150px;background:#0a0912;display:grid;place-items:center;overflow:hidden;box-shadow:0 0 0 4px var(--ink);margin:4px}.it .pv>canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated;display:block}.it h3{margin:4px 0 0}.it .btn{margin:auto 4px 4px}.it p{margin:0;font-size:20px}.rr{font:400 15px/1 Silkscreen,monospace;color:#fff;background:var(--ink);border-left:10px solid var(--c);padding:7px 10px;align-self:flex-start}
+.lp a:not(.btn),.cht .fine a{color:inherit}.sayl{min-height:30px;margin:12px 0}.fine{font-size:20px}@media(max-width:860px){.lg2{grid-template-columns:1fr 1fr;gap:16px}}@media(max-width:520px){.lg2{grid-template-columns:1fr}}
+.pls{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin:24px 0}.pc{background:var(--paper2);box-shadow:inset 0 0 0 4px var(--ink);padding:16px;display:flex;flex-direction:column}.pc.pr2{box-shadow:inset 0 0 0 4px var(--ink),inset 0 0 0 10px var(--amber);padding:22px}.pc .pv{position:relative;height:170px;box-shadow:0 0 0 4px var(--ink);margin:4px 4px 8px;overflow:hidden}.pc canvas{image-rendering:pixelated}.pc .pv>canvas{position:absolute;inset:0;width:100%;height:100%;display:block}.who2{position:absolute;left:30px;bottom:26px;display:flex;align-items:center;gap:26px;font:700 30px/1.2 'Pixelify Sans',sans-serif}.pc h2{margin:14px 0 4px;font-size:30px}.pr{font:400 20px/1.3 Silkscreen,monospace;margin:0 0 10px}.pc .pl{margin-bottom:22px}.pc>div:last-child{margin-top:auto;display:grid;padding:0 4px 4px}.got{font:400 18px/1 Silkscreen,monospace;margin:14px 0}.ol{list-style:decimal}.code{background:#0a0912;color:var(--amber);padding:2px 10px;font:400 20px/1.5 Silkscreen,monospace;white-space:nowrap}@media(max-width:760px){.pls{grid-template-columns:1fr}}</style></head><body class="site">
+<canvas id="sky" aria-hidden="true"></canvas>
+<header>
+ <nav class="l" aria-label="Site"><button class="btn ic" id="snd" aria-label="Sound"></button><a class="btn tab" href="games"><svg class="i" data-i="pad"></svg>GAMES</a><a class="btn tab" href="plans" aria-current="page"><svg class="i" data-i="star"></svg>PLANS</a><a class="btn tab" href="shop"><svg class="i" data-i="bag"></svg>SHOP</a><a class="btn tab" href="donate"><svg class="i" data-i="heart"></svg>DONATE</a><button class="btn tab" id="idea" type="button"><svg class="i" data-i="bulb"></svg><span>SUGGEST</span></button></nav>
+ <div class="mid"><a class="home" href="/"><img src="assets/logo.svg" alt="" width="48" height="48"><span><b>RARE</b>BIT</span></a></div>
+ <div class="r"><button class="btn gold" id="who"><svg class="i" data-i="user"></svg>ACCOUNT</button></div>
+</header>
+<main class="page lp"><section class="tick px">
+ <div class="th"><span>PLANS</span></div><h1>Make it yours</h1>
+ <p>Every game stays free. Plans change how you look, and they come with coins for the <a href="shop">shop</a>.</p><p id="have" hidden></p>
+ <div class="pls"><article class="pc ba"><div class="pv"><canvas id="cb"></canvas><div class="who2"><span id="ab2"></span><b id="nb2">You</b></div></div><h2>Basic</h2><p class="pr" id="prb"></p>
+  <ul class="pl"><li>A banner on your profile</li><li>Animated profile picture</li><li>6 profile themes</li><li><b id="cnb">100</b> coins every month</li><li>Shiny silver name</li></ul><div id="gb2"></div></article>
+ <article class="pc pr2"><div class="pv"><canvas id="cp"></canvas><div class="who2"><span id="ap2"></span><b id="np2">You</b></div></div><h2>Pro</h2><p class="pr" id="prp"></p>
+  <ul class="pl"><li>Everything in Basic</li><li>Animated banner</li><li>Animated profile themes</li><li>Effects around your picture</li><li><b id="cnp">250</b> coins every month</li><li>Shiny gold name, or any color you pick, in 6 fonts</li><li>Pro chat</li><li>Themes and effects in the shop</li></ul><div id="gp2"></div></article></div>
+ <div id="how" hidden><h2>How it works</h2><ol class="pl ol"><li>The button opens Ko-fi. You pay there, so no card info ever touches this site.</li><li>Use the same email as your account here. Using another one? Put this code in the Ko-fi message: <b class="code" id="code">log in to see it</b></li><li>Your plan turns on by itself, usually in under a minute.</li></ol></div>
+ <p class="fine">Plans do not change your scores. Cancel any time on Ko-fi and it runs until the month is over. If you are under 18, ask a parent before paying for anything.</p>
+</section></main>
+<footer class="ft"><a href="rules">Rules</a><a href="terms">Terms</a><a href="privacy">Privacy policy</a></footer>
+
+<script src="assets/config.js"></script>
+<script src="assets/api.js"></script>
+<script src="assets/notes.js"></script>
+<script src="assets/common.js"></script>
+<script src="assets/themes.js"></script>
+<script src="assets/sea.js"></script>
+<script src="assets/looks.js"></script>
+<script>
+{
+const ib=document.getElementById("idea");if(API.ideas)ib.onclick=UI.suggest;else ib.hidden=true;
+if(!API.look){document.querySelector('main').textContent='This needs the real site.'}
+const el=(t,v,c)=>{const e=document.createElement(t);if(v!==undefined)e.textContent=v;if(c)e.className=c;return e},btn=(v,f,c='btn')=>{const b=el('button',v,c);b.type='button';b.onclick=f;return b};
+const $=id=>document.getElementById(id),cv=$('sky'),cx=cv.getContext('2d');let W,H,px;
+const size=()=>{const b=cv.getBoundingClientRect();px=innerWidth<=860?2:Math.max(2,Math.round(b.height/270));W=cv.width=Math.ceil(b.width/px);H=cv.height=Math.ceil(b.height/px);SEA.reset();if(SEA.still)frame(0)};
+const go=()=>{addEventListener('resize',size);addEventListener('theme',size);size();if(SEA.still)return;let p=0;const l=n=>{requestAnimationFrame(l);if(n-p<33)return;p=n;frame(n/1000)};requestAnimationFrame(l)};
+const frame=t=>SEA.scene(cx,W,H,PACKS[3],5200,t,innerWidth<=860?W*.5:W*.12,true);go();
+LOOKS.theme($('cb'),'sunset',false);LOOKS.theme($('cp'),'aurora',true);
+const put=u=>{const n=u?u.name:'You';for(const[a,b,t,e]of[['ab2','nb2','basic',''],['ap2','np2','pro','sparkle']]){$(a).replaceChildren(LOOKS.avatar({effect:e},n,64));$(b).textContent=n;LOOKS.name($(b),{tier:t})}};put(null);
+let L={},w=null;
+function draw(){for(const[k,b,p]of[['basic','gb2','prb'],['pro','gp2','prp']]){const price=L[k+'_price'],u=L[k+'_url'];$(p).textContent=price?price+' a month':'';$(p).hidden=!price;const mine=w&&w.tier===k;let e;if(mine)e=el('p','YOU HAVE THIS','got');else if(u&&/^https:\/\/(www\.)?ko-fi\.com\//.test(u)){if(UI.user){e=el('a','GET '+k.toUpperCase(),'btn gold');e.href=u;e.target='_blank';e.rel='noopener noreferrer'}else e=btn('LOG IN TO GET IT',UI.openLogin,'btn gold')}else{e=btn('COMING SOON',null);e.disabled=true}$(b).replaceChildren(e)}
+ $('how').hidden=!(L.basic_url||L.pro_url);if(w){$('code').textContent=w.code;$('have').hidden=!(w.tier&&w.until);if(w.until)$('have').textContent=`You have ${w.tier==='pro'?'Pro':'Basic'} until ${new Date(w.until).toLocaleDateString('en-US',{month:'long',day:'numeric',year:'numeric'})}.`}else{$('code').textContent='log in to see it';$('have').hidden=true}}
+draw();UI.onUser(u=>{put(u);draw()});UI.onWallet(x=>{w=x;draw()});
+if(API.look)API.look.shop().then(s=>{L=s.links;$('cnb').textContent=s.rules.basic_coins;$('cnp').textContent=s.rules.pro_coins;draw()}).catch(()=>{});
+}
+</script></body></html>

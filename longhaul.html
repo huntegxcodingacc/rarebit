@@ -22,7 +22,7 @@
  <section class="tick px" id="tick">
   <div class="th"><span id="hd">ENDLESS</span><span id="hr"></span></div>
   <div class="board"><small id="al">The answer is</small><b class="led" id="ans" aria-live="polite">? ? ?</b><div class="clock" id="clock"><div><i id="bar"></i></div><span class="led" id="secs">1:30</span></div></div>
-  <form id="ask"><input id="q" maxlength="200" autocomplete="off" aria-label="Your question" placeholder="Type a question that fits"><div class="row"><button class="btn gold" id="send">COUPLE IT</button><button class="btn" type="button" id="skip">SKIP</button></div></form>
+  <form id="ask"><input id="q" maxlength="200" autocomplete="off" aria-label="Your question" placeholder="Type a question that fits"><div class="row"><button class="btn gold" id="send">COUPLE IT</button><button class="btn" type="button" id="skip">SKIP</button></div><div class="hb" id="hb" hidden></div></form>
   <div class="sub" id="res" hidden><h2 id="rt"></h2><p id="rw"></p><p id="rc"></p><p id="rr"></p><div class="row"><button class="btn gold" id="next">NEXT STATION</button></div></div>
   <div class="sub" id="dp" hidden><h2 id="dt"></h2><p id="dd"></p><p id="dn" hidden>Next line in <span class="led" id="cd" style="background:#0a0912;padding:2px 8px"></span></p><div class="row"><button class="btn gold" id="dgo">START</button><button class="btn gold" id="dcopy">COPY RESULT</button><button class="btn" id="dlb">LEADERBOARD</button></div></div>
   <div class="sub" id="locked" hidden><h2>Endless is locked</h2><p>You need an account to ride it. The Daily is open to everyone.</p><div class="row"><button class="btn gold" id="lopen">LOG IN</button></div></div>
@@ -52,7 +52,6 @@ function mmss(n){return(n/60|0)+':'+String(n%60).padStart(2,'0')}
 const T=[{n:'Gravel hopper',v:10,c:'#9a9daa'},{n:'Boxcar',v:25,c:'#c4603f'},{n:'Tanker',v:50,c:'#4fb6a6'},{n:'Dining car',v:100,c:'#5b8fe0'},{n:'Observation dome',v:200,c:'#b58cf0'},{n:'Gold vault',v:400,c:'#ffc24d'}];
 const RARE=['The obvious one','Most people know it','Decent pull','Uncommon','Rare','Almost nobody asks'];
 // the daily leaves out the fan categories; endless has everything
-const BASE={};for(const[a,v]of LH.bank)if(!['Anime','Games','Pokemon'].includes(v.cat))(BASE[v.cat]=BASE[v.cat]||[]).push(a);
 const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 
 // ---------- pixel icons and the conductor ----------
@@ -151,7 +150,7 @@ function draw(now,dt){
  parts=parts.filter(q=>(q.l-=dt)>0);
  for(const q of parts){q.x+=q.vx*dt;q.y+=q.vy*dt;if(q.c)q.vy+=90*dt;const z=q.c?2:q.s+(1.6-q.l)*5|0;if(q.c)R(q.c,q.x,q.y,2,2);else{R(m==='daily'?'#fffaf0':'#b8b2d4',q.x-z/2,q.y-z/2+1,z,Math.max(1,z-2));R(m==='daily'?'#fffaf0':'#b8b2d4',q.x-z/2+1,q.y-z/2,Math.max(1,z-2),z);if(z>4)R(m==='daily'?'#e4dcc8':'#948cb8',q.x-z/2+1,q.y+z/2-2,z-2,1)}}
 }
-function effect(k,c){boost=k==='add'?1:0;if(still)return;fx={k,c,t:performance.now()};if(k==='add'&&c>3)for(let i=0;i<50;i++)parts.push({x:ex-20+Math.random()*10,y:gy(ex)-30,vx:(Math.random()-.5)*160,vy:-50-Math.random()*90,l:1.5,c:['#ffc24d','#6cbf5a','#f09a8c','#8fdcea'][i&3]})}
+function effect(k,c){boost=k==='add'?1:0;if(window.UI&&UI.land){if(k==='add'){const b=$('sky').getBoundingClientRect();UI.land(c,T[c].c,T[c].n,'$'+T[c].v,b.left+Math.min(Math.max(ex*px,150),b.width-150),b.top+(gy(ex)-52)*px-60)}else UI.plain()}if(still)return;fx={k,c,t:performance.now()};if(k==='add'&&c>3)for(let i=0;i<50;i++)parts.push({x:ex-20+Math.random()*10,y:gy(ex)-30,vx:(Math.random()-.5)*160,vy:-50-Math.random()*90,l:1.5,c:['#ffc24d','#6cbf5a','#f09a8c','#8fdcea'][i&3]})}
 cv.onclick=e=>{const b=cv.getBoundingClientRect(),x=(e.clientX-b.left)/px,y=(e.clientY-b.top)/px,h=hits.find(h=>x>=h[0]&&x<h[0]+CW&&y>gy(x)-32&&y<gy(x)+4);if(h){const c=run().cars[h[1]];msg(`${c.a}: ${c.q}`)}};
 addEventListener('resize',size);
 
@@ -176,19 +175,7 @@ const shot=()=>{const r=run()||{},c=cur();return{g:'longhaul',m:mode,q:veil?'':c
 const shout=()=>{if(API.live&&user)API.live(shot(),shot)};
 const run=()=>mode==='daily'?D:S,money=n=>'$'+n.toLocaleString('en-US'),msg=t=>$('msg').textContent=t;
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-// same date = same seven answers for everyone, each from a different category; a category repeats only once its list is used up
-function dailySet(day){
- const [y,m,d]=day.split('-').map(Number),num=Math.round(Date.UTC(y,m-1,d)/864e5),cats=Object.keys(BASE),out=[];
- for(let k=0;k<N;k++){
-  const c=(num+k)%cats.length,a=[...BASE[cats[c]]],cyc=Math.floor(num/a.length);let x=(cyc*2654435761+c*40503)>>>0;
-  const rnd=()=>{x=(x+0x6D2B79F5)>>>0;let t=Math.imul(x^x>>>15,1|x);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
-  for(let i=a.length-1;i>0;i--){const j=rnd()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}
-  out.push(a[num%a.length]);
- }
- return out;
-}
-// big categories come up more, but not in proportion to their size
-const deal=c=>{const n={};LH.bank.forEach(v=>n[v.cat]=(n[v.cat]||0)+1);return[...LH.bank].filter(([,v])=>!c||v.cat===c).map(([a,v])=>[-Math.log(1-Math.random())*Math.sqrt(n[v.cat]),a]).sort((a,b)=>b[0]-a[0]).map(x=>x[1])};
+const dailySet=LH.dailySet,deal=c=>LH.deal(c);
 const cur=()=>mode==='daily'?(D&&D.end&&!D.over?dailySet(D.day)[D.i]:''):user?S.cur:'';
 
 // ---------- screen ----------
@@ -233,10 +220,10 @@ $('ask').onsubmit=e=>{
  e.preventDefault();
  const q=(gift&&e.gift||$('q').value).trim(),a=cur();if(done||!a||!q)return;
  if(mode==='daily'&&Date.now()>D.end)return;
- typed=q;const no=t=>{tell(-1);$('q').select();beep([[200,.12]]);msg(t)};
+ typed=q;const no=t=>{tell(-1);$('q').select();beep([[200,.12]]);if(window.UI&&UI.nono)UI.nono();msg(t)};
  if(LH.norm(q).split(' ').length<3)return no('At least three words.');
  if(LH.leaks(a,q))return no('You put the answer in the question. Take it out.');
- const f=LH.judge(a,q);
+ const f=LH.judge(a,q,mode==='endless'&&S.asked[a]||[]);
  if(!f){if(!gift&&!S.miss.some(m=>m.a===a&&m.q===q)){S.miss.push({a,q,d:Date.now()});S.miss=S.miss.slice(-100);save()}lastTry={q:q.slice(0,120),ok:0};shout();return no('Not in the bank. Try another angle.')}
  const all=LH.bank.get(a).facts,old=mode==='endless'&&S.asked[a]||[];
  if(old.includes(f.text))return no('You already used that one. Find a new one.');
@@ -258,14 +245,14 @@ const boss={tiers:T.map(t=>`${t.n}, ${money(t.v)}`),score:'Train worth ($)',
   save();stats();shout()}};
 $('next').onclick=()=>mode==='daily'?dailyGo():advance(true);
 $('skip').onclick=()=>{if(!cur())return;if(mode!=='daily')return advance(true);dailyStep(-1);dailyGo()};
-$('dgo').onclick=dailyGo;
+$('dgo').onclick=()=>dailyGo();
 $('dcopy').onclick=async()=>{const t=`Longhaul daily ${D.day}: ${D.n} cars, ${money(D.worth)}`;try{await navigator.clipboard.writeText(t);msg('Copied.')}catch(e){msg(t)}};
 $('cat').append(...LH.cats.map(c=>new Option(c,c)));
-$('cat').onchange=e=>{S.cat=e.target.value;S.pool=[];advance(true)};
+$('cat').onchange=async e=>{S.cat=e.target.value;S.pool=[];if(REM())try{take(await P('cat',{cat:S.cat}))}catch(x){return msg(x.message)}advance(true)};
 $('nb').textContent=[...LH.bank.values()].reduce((n,v)=>n+v.facts.length,0).toLocaleString('en-US')+' questions';
 $('reset').onclick=()=>{
  if(!armed){armed=true;$('reset').textContent='SCRAP IT?';setTimeout(()=>{armed=false;$('reset').textContent='NEW TRAIN'},3500);return}
- armed=false;$('reset').textContent='NEW TRAIN';S.cars=[];S.n=S.worth=S.gift=S.giftN=S.edited=0;save();cars();advance();
+ armed=false;$('reset').textContent='NEW TRAIN';S.cars=[];S.n=S.worth=S.gift=S.giftN=S.edited=S.hinted=0;if(API.look)API.look.newRun('longhaul');save();cars();advance();
 };
 let last=performance.now();
 setInterval(()=>{
@@ -273,13 +260,41 @@ setInterval(()=>{
  if(mode==='daily'&&D.over&&!done){const d=new Date(),s=Math.max(0,(new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)-d)/1000|0);$('cd').textContent=[s/3600|0,(s/60|0)%60,s%60].map(x=>String(x).padStart(2,'0')).join(':');if(D.day!==today())route(true)}
  if(done||!cur())return;
  if(mode==='daily'){const s=(D.end-Date.now())/1000;clock(s);if(s<=0)timeout();return}
- if(document.hidden||veil)return;
- left=Math.max(0,left-dt);clock(left);if(!left)timeout();
+ if(veil)return;
+ if(REM())left=Math.max(0,(endAt-Date.now())/1000);else{if(document.hidden)return;left=Math.max(0,left-dt)}clock(left);if(!left)timeout();
 },200);
+
+// ---------- logged in: the play server runs the game ----------
+// It picks the answer, runs the clock, judges the question and posts the score. This page only shows what it says.
+const REM=()=>!!user&&!!API.play&&!!mode;
+let endAt=0,waiting=false,ending=false;
+const P=(op,x={})=>API.play({game:'longhaul',mode,op,day:mode==='daily'?today():undefined,...x});
+function take(d){if(!d||!d.run)return d;const r=d.run;
+ if(mode==='daily')D=Object.assign({v:2},r,{end:r.left?Date.now()+r.left:0});
+ else{Object.assign(S,r);S.cur=r.cur||'';$('cat').value=S.cat||'';if(r.left!=null)endAt=Date.now()+r.left;left=r.left!=null?r.left/1000:SECS}
+ save();return d}
+const running=d=>d&&d.prompt;
+async function start(){if(waiting)return;waiting=true;msg('One sec…');try{const d=take(await P('go'));if(!running(d))return advance();veil=false;done=false;sign('The answer is',cur());clock(left);msg('Go.');shout()}catch(e){msg(e.message)}finally{waiting=false}}
+function seen(d){take(d);const x=d.res;if(d.no){tell(-1);$('q').select();beep([[200,.12]]);if(window.UI&&UI.nono)UI.nono();return msg(d.no)}if(!x)return;cars();
+ if(x.kind==='late'){if(mode==='daily'&&!x.q)return dailyPanel();const c=x.lost!==undefined;if(c)effect('lose',x.lost);beep([[220,.15],[165,.3]],'sawtooth');return result('Too slow',c?`Lost your ${T[x.lost].n.toLowerCase()}.`:'Nothing to lose yet.','','',c?'There goes a car.':'Clock ran out.')}
+ const t=x.t,R=run();tell(t,x.name);effect('add',t);beep([[392,.08],[523,.08],[659,.1],...(t>3?[[784,.1],[1047,.25]]:[])]);
+ result(`${T[t].n}, ${money(T[t].v)}`,'Counted as: '+x.name,t?'Most people ask: '+x.most:'',x.rarer?'Rarer: '+x.rarer:'Nothing rarer in the bank.',x.by?x.by+' typed that one. It stays off the leaderboard.':RARE[t]+(R.edited?'. Edited run, so no leaderboard.':'.'))}
+async function send(op,x){if(waiting)return;waiting=true;try{seen(await P(op,x))}catch(e){msg(e.message)}finally{waiting=false}}
+{const sub=$('ask').onsubmit;$('ask').onsubmit=e=>{if(!REM())return sub(e);e.preventDefault();const text=(gift&&e.gift||$('q').value).trim();if(done||veil||!cur()||!text)return;typed=text;send('answer',{text,by:gift||undefined})}}
+const _timeout=timeout;timeout=function(){if(!REM())return _timeout();if(ending)return;ending=true;send('late').finally(()=>ending=false)};
+const _advance=advance;advance=function(focus){if(!REM())return _advance(focus);judged='';S.cur='…';show();veil=true;sign('Next answer','? ? ?');$('clock').hidden=true;msg('Click the box and the clock starts.');if(focus||document.activeElement===$('q')){$('q').blur();$('q').focus({preventScroll:true})}};
+const _dailyGo=dailyGo;dailyGo=async function(){if(!REM())return _dailyGo();if(D.over)return dailyPanel();if(waiting)return;waiting=true;try{const d=take(await P('go'));if(!running(d))return dailyPanel();show();msg('What question gets that answer?');$('q').focus({preventScroll:true})}catch(e){msg(e.message)}finally{waiting=false}};
+sync=()=>syncing;
+{const sk=$('skip').onclick;$('skip').onclick=async()=>{if(!REM())return sk();if(!cur()||waiting)return;waiting=true;try{take(await P('skip'))}catch(e){return msg(e.message)}finally{waiting=false}cars();mode==='daily'?dailyGo():advance(true)}}
+{const rs=$('reset').onclick;$('reset').onclick=async()=>{if(!REM()||!armed)return rs();armed=false;$('reset').textContent='NEW TRAIN';try{take(await P('reset'))}catch(e){return msg(e.message)}cars();advance()}}
+{const bs=boss.set;boss.set=async v=>{if(!REM())return bs(v);force=v.next;try{take(await P('boss',{set:v}))}catch(e){return msg(e.message)}cars();if(v.round!==undefined&&mode==='daily')return dailyGo();if(v.time!==undefined)clock(left);stats();shout()}}
+async function remote(){if(!REM())return;const m=mode;let d;try{d=take(await P('get'))}catch(e){return msg(e.message)}if(mode!==m)return;cars();
+ if(running(d)){show();veil=false;sign('The answer is',cur());clock(mode==='daily'?(D.end-Date.now())/1000:left);msg('Clock is running.')}else if(mode==='daily')dailyPanel();else advance()}
 
 // ---------- modes ----------
 const wanted=()=>location.hash==='#daily'?'daily':'endless';
-function route(force){
+function route(force){const was=mode;go(force);if(force||was!==mode)remote()}
+function go(force){
  const v=wanted();if(v===mode&&!force)return;
  mode=v;fx=null;for(const k of['endless','daily'])v===k?$('t-'+k).setAttribute('aria-current','page'):$('t-'+k).removeAttribute('aria-current');
  $('opts').hidden=v==='daily'||!user;$('tick').classList.remove('low');done=false;
@@ -287,9 +302,9 @@ function route(force){
  else if(!user){cars();panes('locked');sign('Next answer','? ? ?');$('clock').hidden=true;msg('Ticket, please.');if(!quiet)UI.openLogin()}
  else{cars();advance()} // always a new one, so reloading never buys time
 }
-$('q').addEventListener('focus',()=>{if(veil&&!done&&cur()){veil=false;sign('The answer is',cur());msg('Go.');shout()}});
+$('q').addEventListener('focus',()=>{if(veil&&!done&&cur()&&REM())return start();if(veil&&!done&&cur()){veil=false;sign('The answer is',cur());msg('Go.');shout()}});
 document.addEventListener('visibilitychange',()=>{const on=cur()&&!done&&!veil;if(document.hidden){awayAt=on?performance.now():0;if(on&&mode==='daily'){const r=run();r.away=(r.away||0)+1;save()}return}
- if(awayAt&&on&&mode==='endless'&&performance.now()-awayAt>2000){advance();msg('You left, so here is a new one.')}awayAt=0;shout()});
+ if(awayAt&&on&&mode==='endless'&&performance.now()-awayAt>2000){if(REM())P('skip').then(take).catch(()=>{});advance();msg('You left, so here is a new one.')}awayAt=0;shout()});
 $('q').addEventListener('input',()=>{if(API.typing&&!veil)API.typing($('q').value)});
 // an admin typed an answer for this player. A wrong one costs nothing and leaves their own text alone
 if(API.onType)API.onType((text,by)=>{if(done||veil||!cur()||!text)return;const mine=$('q').value;gift=by;try{$('ask').onsubmit({preventDefault(){},gift:text})}finally{gift=''}if(!done){$('q').value=mine;lastTry={q:text,ok:0,by};msg(by+' tried "'+text+'". Not accepted.');shout()}});
@@ -312,7 +327,7 @@ function sync(){return syncing=syncing.then(async()=>{
 function rows(id,list,w,c,none){
  const a=list.filter(x=>num(x[w])>0).sort((x,y)=>num(y[w])-num(x[w])).slice(0,50);
  $(id).replaceChildren(...(a.length?a.map((x,i)=>{const li=document.createElement('li');if(user&&x.id===user.id)li.className='me';
-  const e=(t,v)=>Object.assign(document.createElement(t),{textContent:v});li.append(e('b',i+1),e('b',String(x.name||'Someone').slice(0,24)),e('span',`${money(num(x[w]))}, ${num(x[c])} cars`));return li}):[Object.assign(document.createElement('p'),{textContent:none})]));
+  const e=(t,v)=>Object.assign(document.createElement(t),{textContent:v});li.append(e('b',i+1),e('b',String(x.name||'Someone').slice(0,24)),e('span',`${money(num(x[w]))}, ${num(x[c])} cars`));li.dataset.u=x.id;if(w==='best')li.dataset.g='longhaul';return li}):[Object.assign(document.createElement('p'),{textContent:none})]));if(window.UI&&UI.dress)UI.dress($(id));
 }
 async function board(){
  $('dboard').showModal();await sync();
@@ -325,6 +340,7 @@ $('b-cars').onclick=()=>$('dcars').showModal();$('b-help').onclick=()=>$('dhelp'
 let quiet=false,first=true;
 UI.busy=()=>true;UI.onInfo(i=>{SECS=(i.secs||{}).longhaul||90;$('lim').textContent=mmss(SECS);for(const[g,a,q,,t,k]of i.tweaks||[])if(g==='longhaul')k==='off'?LH.off(a,q):LH.add(a,t,q)});UI.summary=()=>`Best train: ${money(S.best)}, ${S.bestN} cars`;UI.beforeLogout=save;$('lopen').onclick=UI.openLogin;
 size();
+UI.hints({game:()=>'longhaul',on:()=>REM()&&mode==='endless'&&!!S.cur&&!done&&!veil,key:()=>S.cur,ask:k=>P('hint',{kind:k})});
 UI.onUser(u=>{quiet=!!user&&!u;user=u;loadS();judged='';sync();route(true);quiet=false;
  if(first){first=false;let p=performance.now();const loop=n=>{requestAnimationFrame(loop);if(n-p<30)return;const dt=Math.min(.1,(n-p)/1000);p=n;draw(n,dt)};requestAnimationFrame(loop)}});
 }

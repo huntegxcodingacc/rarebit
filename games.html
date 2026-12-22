@@ -24,7 +24,7 @@
 @media(max-width:460px){.card{grid-template-columns:1fr}.card canvas{height:130px;min-height:0}}</style></head><body class="site">
 <canvas id="sky" aria-hidden="true"></canvas>
 <header>
- <nav class="l" aria-label="Site"><button class="btn ic" id="snd" aria-label="Sound"></button><a class="btn tab" href="games" aria-current="page"><svg class="i" data-i="pad"></svg>GAMES</a><a class="btn tab" href="donate"><svg class="i" data-i="heart"></svg>DONATE</a><button class="btn tab" id="idea" type="button"><svg class="i" data-i="bulb"></svg><span>SUGGEST</span></button></nav>
+ <nav class="l" aria-label="Site"><button class="btn ic" id="snd" aria-label="Sound"></button><a class="btn tab" href="games" aria-current="page"><svg class="i" data-i="pad"></svg>GAMES</a><a class="btn tab" href="plans"><svg class="i" data-i="star"></svg>PLANS</a><a class="btn tab" href="shop"><svg class="i" data-i="bag"></svg>SHOP</a><a class="btn tab" href="donate"><svg class="i" data-i="heart"></svg>DONATE</a><button class="btn tab" id="idea" type="button"><svg class="i" data-i="bulb"></svg><span>SUGGEST</span></button></nav>
  <div class="mid"><a class="home" href="/"><img src="assets/logo.svg" alt="" width="48" height="48"><span><b>RARE</b>BIT</span></a></div>
  <div class="r"><button class="btn gold" id="who"><svg class="i" data-i="user"></svg>ACCOUNT</button></div>
 </header>
@@ -63,9 +63,9 @@ function card(name,about,art,daily,endless,score){
  const c=document.createElement('section');c.className='card px';c.innerHTML='<div><h2></h2><p></p><div class="row"><a class="btn gold"></a><a class="btn">ENDLESS</a></div></div>';
  c.prepend(art);c.querySelector('h2').textContent=name;c.querySelector('p').textContent=about;const[a,b]=c.querySelectorAll('a');a.href=daily;b.href=endless;a.textContent=score||'DAILY';return c}
 const fd=read('fathom-daily')||{},ld=read('longhaul-game-daily');
-$('cards').append(...PACKS.map(p=>{const s=fd[p.id];return card(p.name,`${p.about} ${p.prompts} prompts.`,SEA.mk(120,110,(r,x)=>{const f=t=>SEA.scene(x,120,110,p,420+Math.sin(t*.4+p.id.length)*60,t,60);f(2);art.push([x.canvas,f])}),'fathom#'+p.id,'fathom#'+p.id+'-endless',s&&s.day===today&&s.over?'DONE: '+s.depth.toLocaleString('en-US')+' M':'')}),
- card('LONGHAUL','Trivia in reverse. You get the answer and write the question. Rare questions add better cars to your train.',desert(),'longhaul#daily','longhaul#endless',ld&&ld.day===today&&ld.over?'DONE: $'+ld.worth:''));
-{const c=$('cards').lastChild,b=Object.assign(document.createElement('button'),{type:'button',className:'btn',textContent:'HOW IT WORKS'});c.classList.add('wide','tap');c.querySelector('.row').append(b);b.onclick=openLH;c.onclick=e=>{if(!e.target.closest('a,button'))openLH()}}
+$('cards').append(card('LONGHAUL','Trivia in reverse. You get the answer and write the question. Rare questions add better cars to your train.',desert(),'longhaul#daily','longhaul#endless',ld&&ld.day===today&&ld.over?'DONE: $'+ld.worth:''),
+ ...PACKS.map(p=>{const s=fd[p.id];return card(p.name,`${p.about} ${p.prompts.toLocaleString('en-US')} prompts.`,SEA.mk(120,110,(r,x)=>{const f=t=>SEA.scene(x,120,110,p,(SEA.dry(p)?70:420)+Math.sin(t*.4+p.id.length)*(SEA.dry(p)?40:60),t,SEA.dry(p)?84:60,false,SEA.dry(p)?.78:.5);f(2);art.push([x.canvas,f])}),'fathom#'+p.id,'fathom#'+p.id+'-endless',s&&s.day===today&&s.over?'DONE: '+s.depth.toLocaleString('en-US')+' M':'')}));
+{const c=$('cards').firstChild,b=Object.assign(document.createElement('button'),{type:'button',className:'btn',textContent:'HOW IT WORKS'});c.classList.add('wide','tap');c.querySelector('.row').append(b);b.onclick=openLH;c.onclick=e=>{if(!e.target.closest('a,button'))openLH()}}
 go();
 }
 </script></body></html>

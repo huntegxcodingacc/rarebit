@@ -11,7 +11,7 @@ document.body.insertAdjacentHTML('beforeend',`<dialog id="pop" aria-labelledby="
  <label class="ck" id="agel" hidden><input id="age" type="checkbox"><span>I am 13 or older and I agree to the <a href="rules" target="_blank">rules</a>, the <a href="terms" target="_blank">terms</a> and the <a href="privacy" target="_blank">privacy policy</a></span></label>
  <p id="ge" role="alert"></p>
  <div class="row"><button class="btn gold" id="gb">LOG IN</button><button class="btn" type="button" id="gs">MAKE AN ACCOUNT</button></div><button class="lk" type="button" id="fg" hidden>Forgot password?</button></form></dialog>
-<dialog id="acct"><div class="dh"><h2 id="an"></h2><button type="button" class="btn ic x" aria-label="Close"></button></div><p id="ae"></p><p id="ab"></p><p id="bnd" hidden></p><a class="btn gold" id="adm" href="admin" hidden></a><button class="btn" type="button" id="sgo" hidden>SUGGEST SOMETHING</button><button class="btn" type="button" id="vgo" hidden>VERIFY MY EMAIL</button><button class="btn" type="button" id="pgo">PATCH NOTES</button><p id="aerr" role="alert"></p><div class="row"><button class="btn grey" id="out">LOG OUT</button></div><button class="lk" type="button" id="del">Delete my account</button><p class="lg3"><a href="rules" target="_blank">Rules</a>, <a href="terms" target="_blank">Terms</a>, <a href="privacy" target="_blank">Privacy policy</a></p></dialog>
+<dialog id="acct"><div class="dh"><h2 id="an"></h2><button type="button" class="btn ic x" aria-label="Close"></button></div><p id="ae"></p><p id="ab"></p><p id="bnd" hidden></p><a class="btn gold" id="adm" href="admin" hidden></a><p id="wal" hidden></p><a class="btn" id="mpg" href="/profile" hidden>MY PROFILE</a><a class="btn" id="mch" href="/chat" hidden>PRO CHAT</a><button class="btn" type="button" id="sgo" hidden>SUGGEST SOMETHING</button><button class="btn" type="button" id="vgo" hidden>VERIFY MY EMAIL</button><button class="btn" type="button" id="pgo">PATCH NOTES</button><p id="aerr" role="alert"></p><div class="row"><button class="btn grey" id="out">LOG OUT</button></div><button class="lk" type="button" id="del">Delete my account</button><p class="lg3"><a href="rules" target="_blank">Rules</a>, <a href="terms" target="_blank">Terms</a>, <a href="privacy" target="_blank">Privacy policy</a></p></dialog>
 <dialog id="ban" class="lock" aria-labelledby="bat"><div class="dh"><h2 id="bat"></h2></div><p id="bak"></p><dl id="bai"></dl><form id="baf"><h3>Appeal it</h3><label>Tell the owners why it should end<textarea id="bab" rows="4" minlength="10" maxlength="1000" required></textarea></label><p class="er" id="bae" role="alert"></p><div class="row"><button class="btn gold" id="bas">SEND APPEAL</button></div></form><div id="baa" hidden><h3>Your appeal</h3><p id="bawt" role="status"></p><p id="baq"></p></div><div class="row"><button class="btn gold" type="button" id="bac">KEEP PLAYING</button><button class="btn gold" type="button" id="bal">LOG IN</button><button class="btn grey lo" type="button" id="bao">LOG OUT</button></div><p class="lg3"><a href="rules" target="_blank">Rules</a>, <a href="terms" target="_blank">Terms</a>, <a href="privacy" target="_blank">Privacy policy</a></p></dialog>
 <dialog id="cls" class="lock" aria-labelledby="clt"><div class="dh"><h2 id="clt"></h2></div><p id="clp"></p><div class="row"><a class="btn gold" id="clg" href="games">OTHER GAMES</a><button class="btn" type="button" id="cll">STAFF LOG IN</button></div></dialog>
 <dialog id="note" aria-labelledby="not"><div class="dh"><h2 id="not"></h2></div><p id="nop"></p><div class="row"><button class="btn gold" type="button" id="nok">OK</button></div></dialog>
@@ -39,6 +39,8 @@ IC.list=['##.#########','##.#########','............','............','##.#######
 IC.note=['.....######.','.....######.','.....##..##.','.....##..##.','.....##..##.','.....##..##.','..#####..##.','.######.###.','.######.###.','..####..##..'];
 IC.chat=['.##########.','############','############','##..##..####','##..##..####','############','############','.##########.','..###.......','..##........'];
 IC.bulb=['....####....','...#....#...','..#......#..','..#..##..#..','..#..##..#..','...#.##.#...','....####....','....####....','............','....####....','.....##.....'];
+IC.star=['.....##.....','.....##.....','....####....','############','.##########.','...######...','..########..','..###..###..','.##......##.'];
+IC.bag=['....####....','...#....#...','...#....#...','.##########.','.##########.','.##########.','.##########.','.##########.','.##########.'];
 IC.heart=['.###....###.','#####..#####','############','############','############','.##########.','..########..','...######...','....####....','.....##.....'];
 IC.pad=['............','..########..','.##########.','###.####.###','##...##.#.##','###.####.###','############','####....####','###......###','.#........#.'];
 document.querySelectorAll('svg[data-i]').forEach(e=>e.outerHTML=icon(e.dataset.i));
@@ -55,12 +57,32 @@ if($('snd'))$('snd').onclick=()=>{mute=!mute;try{localStorage.setItem('site-mute
 // ---------- account ----------
 const RANK=u=>u&&u.role?u.role==='owner'?'owner':'staff':'';
 let user=null,ready=false,signing=false,working=false,subs=[];
-const ui={icon,beep,summary:()=>'',beforeLogout(){},get user(){return user},get ready(){return ready},get rank(){return RANK(user)},busy:()=>false,game:()=>'',info:{},onInfo(f){infoF.push(f);f(ui.info)},loadInfo:()=>loadInfo(),notes,suggest,boss,onUser(f){subs.push(f);if(ready)f(user)},openLogin};
+const ui={icon,beep,summary:()=>'',beforeLogout(){},get user(){return user},get ready(){return ready},get rank(){return RANK(user)},busy:()=>false,wallet:null,onWallet(f){walF.push(f);f(ui.wallet)},loadWallet:()=>loadWallet(),dress,hints,holes,looks:()=>needLooks(),game:()=>'',info:{},onInfo(f){infoF.push(f);f(ui.info)},loadInfo:()=>loadInfo(),notes,suggest,boss,onUser(f){subs.push(f);if(ready)f(user)},openLogin};
+// ---------- coins, names and pictures ----------
+const walF=[];
+async function loadWallet(w){if(!w){if(!user||!API.look){ui.wallet=null;for(const f of walF)f(null);return}const id=user.id;try{w=await API.look.wallet()}catch(e){return}if(!user||user.id!==id)return}ui.wallet={...(ui.wallet||{}),...w};for(const f of walF)f(ui.wallet)}
+walF.push(w=>{const e=$('wal');if(!e)return;e.hidden=!w;if(w){e.replaceChildren(...[['b',w.coins+(w.coins===1?' coin':' coins')],['span',w.tier?w.tier.toUpperCase()+' PLAN':'']].filter(x=>x[1]).map(([t,v])=>Object.assign(document.createElement(t),{textContent:v})))}});
+let looksP=null;
+const needLooks=()=>looksP=looksP||(window.LOOKS?Promise.resolve(LOOKS):new Promise((ok,no)=>{const s=document.createElement('script');s.src='/assets/looks.js';s.onload=()=>ok(LOOKS);s.onerror=()=>{looksP=null;no(Error('Could not load that. Refresh to try again.'))};document.head.append(s)}));
+const lookC=new Map();
+// turns plain names in a list into links with their picture, colors and a mark for hint runs
+async function dress(box){if(!API.look)return;const rows=[...box.querySelectorAll('[data-u]')].filter(e=>/^[0-9a-f-]{36}$/.test(e.dataset.u));if(!rows.length)return;
+ try{const L=await needLooks(),now=Date.now(),miss=[...new Set(rows.map(e=>e.dataset.u))].filter(u=>!lookC.has(u)||now-lookC.get(u).at>60000);if(miss.length){const r=await API.look.looks(miss);for(const u of miss)lookC.set(u,{at:now,v:r[u]||{}})}
+  for(const e of rows){const v=lookC.get(e.dataset.u).v,b=e.querySelectorAll('b')[1];if(!b||e.dataset.ok)continue;e.dataset.ok=1;const n=b.textContent,a=document.createElement('a'),s=document.createElement('span');a.href='/profile?u='+encodeURIComponent(n);a.className='pn';s.textContent=n;L.name(s,v);a.append(L.avatar({...v,effect:''},n,26),s);b.replaceChildren(a);const h=(v.hints||{})[e.dataset.g];if(h){const m=document.createElement('i');m.className='hm';m.textContent='HINTS';m.title=`Used ${h} hint${h>1?'s':''} in this run`;b.append(m)}}}catch(e){}}
+// shows most of a word: r_bb_t. At least one letter is always missing
+function holes(w){const c=[...w],n=c.filter(x=>/[a-z0-9]/i.test(x)).length;if(n<2)return'_';let k=0,out=c.map((x,i)=>/[a-z0-9]/i.test(x)?(k++,k>1&&(k%3===0||n<3||n===k&&n<5)?'_':x):x);return out.join('')}
+// the three hint buttons under the answer box. Bought ones get used first, otherwise coins
+function hints(g){const box=$('hb');if(!box||!API.look)return;const K=[['basic','HINT','hint'],['ultra','ULTRA','ultra'],['mega','MEGA','mega']],out=document.createElement('p');out.setAttribute('role','status');let sure='',busy=false,key='',seen={};
+ const bs=K.map(([k])=>{const b=document.createElement('button');b.type='button';b.className='btn';b.onclick=()=>use(k);return b});box.append(...bs,out);
+ const draw=()=>{const on=g.on();box.hidden=!on;if(!on)return;const now=g.key();if(now!==key){key=now;seen={};sure='';out.textContent=''}const w=ui.wallet;K.forEach(([k,n,p],i)=>{const have=w?w[k]:0,c=w&&w.rules?w.rules[p]:0;const t=sure===k?`PAY ${c}?`:have?`${n} x${have}`:n+' '+c;if(bs[i].textContent!==t)bs[i].textContent=t;bs[i].disabled=busy||!w||!!seen[k];bs[i].title=have?'Uses one you own':`Costs ${c} coins`})};
+ async function use(k){const w=ui.wallet;if(busy||!w||!g.on())return;const c=w.rules[K.find(x=>x[0]===k)[2]];if(!w[k]){if(w.coins<c){out.textContent=`That costs ${c} coins and you have ${w.coins}.`;return}if(sure!==k){sure=k;setTimeout(()=>{if(sure===k){sure='';draw()}},3500);return draw()}}
+  sure='';busy=true;draw();const at=g.key();try{const d=await g.ask(k);await loadWallet(d.wallet);if(g.key()===at){key=at;seen[k]=1}out.textContent=d.hint;$('q').focus({preventScroll:true})}catch(e){out.textContent=e.message}busy=false;draw()}
+ walF.push(draw);setInterval(draw,250)}
 function gateUI(){$('gb').textContent=signing?'MAKE ACCOUNT':'LOG IN';gsText();$('unl').hidden=$('scn').hidden=!signing;signing?$('em').setAttribute('aria-describedby','scn'):$('em').removeAttribute('aria-describedby');$('un').required=$('age').required=signing;$('agel').hidden=!signing;$('fg').hidden=signing||!API.cloud;$('pw').autocomplete=signing?'new-password':'current-password';$('ge').textContent=''}
 const beta=()=>!!(info.beta&&info.beta.on);
 const gsText=()=>{$('gs').textContent=signing?'I HAVE ONE':beta()?'JOIN THE BETA':'MAKE AN ACCOUNT';$('bn').hidden=!(signing&&beta());$('gt').textContent=!signing?'Log in':beta()?'Join the beta':'Make an account'};
 function openLogin(){gsText();if(!$('pop').open){$('ge').textContent='';$('pop').showModal();$('em').focus()}}
-function setUser(u){user=u;ready=true;banNote();document.body.dataset.rank=RANK(u);if(u&&$('pop').open)$('pop').close();$('pw').value='';const w=$('who');if(w){w.classList.toggle('gold',!u);w.classList.toggle('grey',!!u);w.title=u?'Logged in as '+u.name:'Log in';let t=document.getElementById('rk');if(t)t.remove();if(RANK(u)&&document.body.classList.contains('site')){t=document.createElement('a');t.id='rk';t.className='btn rk';t.href='admin';t.textContent=RANK(u)==='owner'?'OWNER':'STAFF';t.title='Open the panel';w.before(t)}}bossOff();subs.forEach(f=>f(u))}
+function setUser(u){user=u;ready=true;banNote();loadWallet();document.body.dataset.rank=RANK(u);if(u&&$('pop').open)$('pop').close();$('pw').value='';const w=$('who');if(w){w.classList.toggle('gold',!u);w.classList.toggle('grey',!!u);w.title=u?'Logged in as '+u.name:'Log in';let t=document.getElementById('rk');if(t)t.remove();if(RANK(u)&&document.body.classList.contains('site')){t=document.createElement('a');t.id='rk';t.className='btn rk';t.href='admin';t.textContent=RANK(u)==='owner'?'OWNER':'STAFF';t.title='Open the panel';w.before(t)}}bossOff();subs.forEach(f=>f(u))}
 $('gs').onclick=()=>{signing=!signing;gateUI();$('em').focus()};
 // ---------- beta applications ----------
 function drawBeta(){const a=user&&user.beta;if(!a)return;const f=a.status==='apply';$('btf').hidden=!f;$('btm').hidden=f;$('btt').textContent=f?'Last step':a.status==='declined'?'Not this time':'Sent';$('btx').textContent=a.status==='declined'?'You did not get into the beta. This account unlocks by itself once the full version is out.':'An owner still has to read your application. This goes away by itself once you are in.';$('bty').hidden=!a.reply;$('bty').textContent='They said: '+a.reply}
@@ -75,7 +97,7 @@ function askCode(mail,pass){vmail=mail;vpass=pass;$('vm').textContent=mail;$('vc
 $('vf').onsubmit=async e=>{e.preventDefault();if($('vb').disabled)return;$('vb').disabled=true;$('ve').textContent='One sec…';try{const u=await API.verify(vmail,$('vc').value,vpass);vpass='';signing=false;gateUI();$('vfy').close();setUser(u)}catch(x){$('ve').textContent=x.message}$('vb').disabled=false};
 $('vr').onclick=async()=>{vwait=Date.now()+60000;vtick();try{await API.resend(vmail);$('ve').textContent='Sent. Use the newest one.'}catch(x){$('ve').textContent=x.message}};
 $('vx').onclick=()=>{$('vfy').close();signing=true;gateUI();openLogin()};
-if($('who'))$('who').onclick=()=>{if(!user)return openLogin();$('an').textContent=user.name;$('ae').textContent=user.email;$('ab').textContent=ui.summary();$('adm').hidden=!user.role;$('adm').textContent=RANK(user)==='owner'?'OWNER PANEL':'STAFF PANEL';$('sgo').hidden=!API.ideas;$('bnd').hidden=!user.banned;$('bnd').textContent='You are banned from the leaderboard.'+(user.reason?' Reason: '+user.reason:'');$('vgo').hidden=user.verified!==false;$('aerr').textContent='';$('acct').showModal()};
+if($('who'))$('who').onclick=()=>{if(!user)return openLogin();$('an').textContent=user.name;$('ae').textContent=user.email;$('ab').textContent=ui.summary();$('adm').hidden=!user.role;$('adm').textContent=RANK(user)==='owner'?'OWNER PANEL':'STAFF PANEL';$('sgo').hidden=!API.ideas;$('mpg').hidden=!API.look;$('mch').hidden=!(API.look&&(user.role||ui.wallet&&ui.wallet.tier==='pro'));loadWallet();$('bnd').hidden=!user.banned;$('bnd').textContent='You are banned from the leaderboard.'+(user.reason?' Reason: '+user.reason:'');$('vgo').hidden=user.verified!==false;$('aerr').textContent='';$('acct').showModal()};
 $('out').onclick=async()=>{ui.beforeLogout();try{await API.logout()}catch(e){}$('acct').close();setUser(null)};
 // ---------- suggestions ----------
 async function suggest(){if(!user)return openLogin();$('acct').close();$('sge').textContent='';if(!$('sug').open)$('sug').showModal();$('sgh').focus();mine()}
@@ -150,7 +172,7 @@ function notes(){if($('acct').open)$('acct').close();$('pnl2').replaceChildren(.
  if(!$('pn').open)$('pn').showModal();$('pn').scrollTop=0;if(NL[0])try{localStorage.setItem('notes-seen',NL[0].id)}catch(e){}}
 $('pgo').onclick=notes;$('pno').onclick=()=>$('pn').close();$('pgo').hidden=!NL.length;
 // ---------- version check: an old page has to reload, but never in the middle of a question ----------
-const VERSION='82f8cd2b3c';
+const VERSION='03291d89a8';
 const free=()=>{try{return!ui.busy()}catch(e){return true}},quietNow=()=>free()&&!document.querySelector('dialog[open]');
 
 async function check(){if(stale||!VERSION||!/^http/.test(location.protocol))return;try{const r=await fetch('/assets/version.json?t='+Date.now(),{cache:'no-store'});if(!r.ok)return;const v=(await r.json()).v;
@@ -181,8 +203,15 @@ if(ads.on&&!/(privacy|donate|admin|404)(\.html)?$/.test(location.pathname)){
   if(ads.wall)d.addEventListener('cancel',e=>e.preventDefault());else{const b=document.createElement('button');b.className='btn';b.type='button';b.textContent='KEEP PLAYING';b.onclick=()=>d.close();d.querySelector('.row').append(b)}
   document.body.append(d);d.showModal();if(ads.wall)d.addEventListener('close',()=>d.showModal())},400)}
 // numbers jump when they change, and the mascot moves when it talks
-const seeing=(id,f)=>{const e=$(id);if(e){let was=e.textContent;new MutationObserver(()=>{if(e.textContent!==was){was=e.textContent;f(e)}}).observe(e,{childList:true,characterData:true,subtree:true})}},again=(e,c)=>{e.classList.remove(c);void e.offsetWidth;e.classList.add(c)};
-for(const k of['worth','cars'])seeing(k,e=>again(e,'hit'));seeing('msg',()=>$('face')&&again($('face'),'talk'));
+const seeing=(id,f)=>{const e=$(id);if(e){let was=e.textContent;new MutationObserver(()=>{if(e.textContent!==was){was=e.textContent;f(e)}}).observe(e,{childList:true,characterData:true,subtree:true})}},again=(e,c)=>{const n=performance.now();if(c==='hit'&&n-(e._hit||0)<260)return;e._hit=n;e.classList.remove(c);void e.offsetWidth;e.classList.add(c)};
+// what a landed answer looks like in every game: the panel thuds and glows in the rarity color, the name of the tier flies up
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+ui.land=(t,color,name,worth,x,y)=>{const k=$('tick');if(k){k.style.setProperty('--tc',color);$('rt').style.setProperty('--rc',`color-mix(in srgb,${color} 62%,#1b1526)`);if(!calm)again(k,'got')}
+ if(calm)return;const d=document.createElement('div'),b=document.createElement('b');d.className='fxpop t'+t;d.setAttribute('aria-hidden','true');d.style.cssText=`left:${x|0}px;top:${Math.max(84,y)|0}px;--tc:${color}`;d.textContent=name;b.textContent='+'+worth;d.append(b);document.body.append(d);setTimeout(()=>d.remove(),1750)};
+ui.plain=()=>$('rt')&&$('rt').style.removeProperty('--rc');
+ui.nono=()=>{const e=$('ask');if(e&&!calm)again(e,'nono')};
+if($('ans')){let was='';new MutationObserver(()=>{const v=$('ans').textContent;if(v!==was){was=v;if(!calm)again($('ans'),'deal')}}).observe($('ans'),{childList:true,characterData:true,subtree:true})}
+for(const k of $('pk')?['cars']:['worth','cars'])seeing(k,e=>again(e,'hit'));seeing('msg',()=>$('face')&&again($('face'),'talk'));
 gateUI();
 // after the page's own script has registered itself
 setTimeout(()=>API.me().catch(()=>null).then(setUser));

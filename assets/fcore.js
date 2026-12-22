@@ -11,6 +11,20 @@ const HARD={
  anime:/start in (19|200[0-5])|1970s|1980|by (?!MAPPA|Bones|Madhouse|Toei|A-1|Kyoto|ufotable|Wit|CloverWorks|Trigger|Production|David|Sunrise)/,
  games:/released in (19|2000|2001|2002)|on .*(Saturn|Atari|Dreamcast|Vita|PSP|Genesis|Advance|3DS|Wii U|Game Boy|original|Super Nintendo|NES|GameCube)|published by (THQ|Acclaim|Midway|LucasArts|Atari|Disney|Warner|Konami)|starts with [QXYZ]|villager in|published by .* on the /
 };
+// newer packs: how many prompts of one sort a daily may hold, first match counts. The rest of the seven comes from everything else
+const MIX={
+ sports:[[/NFL|football/,1],[/NBA|basketball/,1],[/MLB|baseball/,1],[/NHL|hockey/,1],[/soccer|World Cup/,1],[/Olympic medal/,1]],
+ movies:[[/that came out in|from the \d/,2],[/ with .* in it$|directed by/,1],[/starts with|the word/,1]],
+ tv:[[/started in|ended in|from the|was on TV/,2],[/ on [A-Z]/,2],[/starts with|the word/,1]],
+ music:[[/^Name a song|^Name an? [\w&-]+ song/,3],[/^Name an album/,1],[/artist|band/,2]],
+ animals:[[/^Name an animal/,2],[/dinosaur/,1],[/dog breed/,1],[/mammal/,1],[/^Name a bird/,1],[/ that lives in | is (critically )?(endangered|vulnerable)/,1]],
+ food:[[/^Name a food .*(letters|starts with|ends with|words in its name|double letter)/,1],[/^Name a food/,3],[/^Name something you craft/,1]],
+ geography:[[/^Name a country/,2],[/city or town|city in the US/,2],[/capital/,1],[/US state|^Name a state/,1]],
+ minecraft:[[/Minecraft block (?!or)/,2],[/Minecraft item/,1],[/block or item/,1],[/ mob/,2],[/craft with/,1]],
+ heroes:[[/comic book character/,2],[/(Marvel|DC) character/,1],[/hero or villain|superhero$|supervillain$/,1]],
+ history:[[/person from history|woman from history/,2],[/US president/,1],[/ who was born| from [A-Z]| name starts with/,1]]
+};
+const SAME=new Set('name with that from have who what when where they were your you people something food foods movie movies show shows song songs artist band player played character characters comic book minecraft block item animal animals mammal kind country countries city town person history starts first last whose started came made ends letter letters word words title born more than'.split(' '));
 function FCORE(DATA,N=7){
 const ROM={ii:2,iii:3,iv:4,v:5,vi:6,vii:7,viii:8,ix:9,xi:11,xii:12,xiii:13,xiv:14,xv:15,xvi:16},SHORT={dr:'doctor',mr:'mister',gta:'grand theft auto',cod:'call of duty',ff:'final fantasy',mgs:'metal gear solid',ac:'assassins creed',nfs:'need for speed',smb:'super mario bros',ssb:'super smash bros',st:'saint',mt:'mount'};
 const words=s=>s.toLowerCase().replace(/♀|♂/g,'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/&/g,' and ').replace(/['’.!]/g,'').replace(/[^\p{L}\p{N}+#]+/gu,' ').trim().split(' ');
@@ -87,7 +101,9 @@ const kind=q=>/ in (the|its) title$/.test(q)?'title':/that starts with/.test(q)?
 const KC={};const kinds=p=>KC[p]||(KC[p]=(()=>{const c={};DATA[p].p.forEach(q=>{const k=kind(q[0]);c[k]=(c[k]||0)+1});return c})());
 function order(p,rnd){const c=kinds(p);return DATA[p].p.map(q=>[-Math.log(1-rnd())*Math.sqrt(c[kind(q[0])])*(q[2]?2:1),q[0]]).sort((a,b)=>a[0]-b[0]).map(x=>x[1])}
 function pick(p,key,skip){let x=0;for(const c of p+key)x=Math.imul(x^c.charCodeAt(0),0x01000193)>>>0;const rnd=()=>{x=(x+0x6D2B79F5)>>>0;let t=Math.imul(x^x>>>15,1|x);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296},out=[],k={};
- const hard=HARD[p]||/$^/,deep=new Set(DATA[p].p.filter(q=>q[2]).map(q=>q[0]));for(const q of order(p,rnd)){const g=kind(q);if(skip.has(q)||hard.test(q)||deep.has(q)||k[g]>1||k[g]&&!/platform|theme|geo/.test(g))continue;k[g]=(k[g]||0)+1;out.push(q);if(out.length===N)break}return out}
+ let mix=MIX[p];const hard=HARD[p]||/$^/,used=new Set(),deep=new Set(DATA[p].p.filter(q=>q[2]).map(q=>q[0]));const all=order(p,rnd);for(const q of mix?[...all,'',...all]:all){if(!q){mix=0;continue}const g=kind(q);if(out.includes(q)||skip.has(q)||hard.test(q)||deep.has(q)||k[g]>1||k[g]&&!/platform|theme|geo/.test(g))continue;
+  if(mix){const m=mix.findIndex(x=>x[0].test(q)),w=words(q).filter(x=>x.length>3&&!SAME.has(x));if(m>=0&&(k['m'+m]||0)>=mix[m][1]||w.some(x=>used.has(x)))continue;if(m>=0)k['m'+m]=(k['m'+m]||0)+1;w.forEach(x=>used.add(x))}
+  k[g]=(k[g]||0)+1;out.push(q);if(out.length===N)break}return out}
 // same date, same seven for everyone; leaves out what the six days before drew
 function dailySet(p,key){const[y,m,d]=key.split('-').map(Number),sk=new Set();for(let i=1;i<7;i++)pick(p,new Date(Date.UTC(y,m-1,d-i)).toISOString().slice(0,10),new Set()).forEach(q=>sk.add(q));return pick(p,key,sk)}
 const pi=(p,q)=>DATA[p].p.findIndex(x=>x[0]===q);

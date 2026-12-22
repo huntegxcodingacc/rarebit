@@ -2,7 +2,7 @@
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fathom</title>
-<meta name="description" content="Fathom: rare answer trivia. Name something that fits, and the rarer it is the deeper you dive. General, Pokemon, anime and video game packs, each with a daily and an endless dive.">
+<meta name="description" content="Fathom: rare answer trivia. Name something that fits, and the rarer it is the deeper you dive. Fourteen games, from movies and sports to Minecraft and history, each with a daily and an endless dive.">
 <link rel="icon" href="assets/icon.svg">
 <link rel="apple-touch-icon" href="assets/icon-180.png">
 <meta property="og:image" content="https://rarebit-gold.vercel.app/assets/og.png">
@@ -12,6 +12,7 @@
 <style>
 h1{font-family:Silkscreen,monospace;font-weight:400;letter-spacing:0;font-size:46px;text-shadow:3px 0 0 var(--ink),-3px 0 0 var(--ink),0 -3px 0 var(--ink),3px 3px 0 #d8633f,-3px 3px 0 #d8633f,0 6px 0 #d8633f,3px 9px 0 var(--ink),-3px 9px 0 var(--ink),0 10px 0 var(--ink)}
 h1 a{color:inherit;text-decoration:none}
+.hud .lab{font-size:12px}.hud .chip{gap:12px}
 #ans{font-size:25px;line-height:1.2;color:#fdf3d8;font-family:Silkscreen,monospace}
 .mid{text-align:center}.pk{display:inline-block;margin-top:12px;background:rgb(18 16 31/.88);padding:3px 12px;font:400 15px/1.3 Silkscreen,monospace;color:var(--amber)}
 body{background:#0d1a38}@media(max-width:860px){#dive{margin-top:232px}}
@@ -29,7 +30,7 @@ body{background:#0d1a38}@media(max-width:860px){#dive{margin-top:232px}}
  <section class="tick px" id="tick">
   <div class="th"><span id="hd"></span><span id="hr"></span></div>
   <div class="board"><b id="ans" aria-live="polite"></b><div class="clock" id="clock"><div><i id="bar"></i></div><span class="led" id="secs">25</span></div></div>
-  <form id="ask"><input id="q" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your answer" placeholder="Type one answer"><div class="row"><button class="btn gold" id="send">DIVE</button><button class="btn" type="button" id="skip">SKIP</button></div></form>
+  <form id="ask"><input id="q" maxlength="80" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Your answer" placeholder="Type one answer"><div class="row"><button class="btn gold" id="send">DIVE</button><button class="btn" type="button" id="skip">SKIP</button></div><div class="hb" id="hb" hidden></div></form>
   <div class="sub" id="dym" hidden><h2>Do you mean...</h2><div class="picks" id="picks"></div><button class="btn" type="button" id="none">NONE OF THESE</button></div>
   <div class="sub" id="res" hidden><h2 id="rt"></h2><p id="rw"></p><p id="rc"></p><p id="rr"></p><div class="row"><button class="btn gold" id="next">NEXT</button></div></div>
   <div class="sub" id="dp" hidden><h2 id="dt"></h2><p id="dd"></p><p id="dn" hidden>Next daily in <span class="led" id="cd" style="background:#0a0912;padding:2px 8px"></span></p><div class="row"><button class="btn gold" id="dgo">START</button><button class="btn gold" id="dcopy">COPY RESULT</button><button class="btn" id="dlb">LEADERBOARD</button></div></div>
@@ -50,10 +51,11 @@ body{background:#0d1a38}@media(max-width:860px){#dive{margin-top:232px}}
 <script src="assets/notes.js"></script>
 <script src="assets/common.js"></script>
 <script src="assets/themes.js"></script>
-<script src="assets/sea.js"></script><script src="assets/fcore.js?v=2"></script>
+<script src="assets/sea.js"></script>
+<script src="assets/fcore.js"></script>
 <script>
 {
-const $=id=>document.getElementById(id),DATA=window.FATHOM_DATA=window.FATHOM_DATA||{},{scene,still,K}=SEA,{beep}=UI,KEY='fathom',N=7;let SECS=25;
+const $=id=>document.getElementById(id),DATA=window.FATHOM_DATA=window.FATHOM_DATA||{},{scene,still,K,hash}=SEA,{beep}=UI,KEY='fathom',N=7;let SECS=25;
 const T=[{n:'Puddle',v:50,c:'#9a9daa'},{n:'Shallows',v:150,c:'#6fd0e8'},{n:'Open water',v:300,c:'#4f8fe0'},{n:'Twilight',v:500,c:'#8a63d8'},{n:'Trench',v:750,c:'#e0628a'},{n:'Abyss',v:1000,c:'#ffc24d'}];
 const RARE=['Everyone says that.','Pretty common.','Decent answer.','Not many get that one.','Rare. Respect.','Almost nobody says that.'];
 const pid=id=>PACKS.find(p=>p.id===id);
@@ -62,84 +64,34 @@ const pid=id=>PACKS.find(p=>p.id===id);
 
 // ---------- scene ----------
 const cv=$('sky'),cx=cv.getContext('2d');let W=0,H=0,px=3,bx=0,mid=.5,shown=0,parts=[];
+// vel: how fast the bell moves. rings, flash and jolt come from a landed answer and fade out by themselves
+let vel=0,rings=[],flash=null,jolt=0,party=0;
 function size(){const b=cv.getBoundingClientRect(),nar=innerWidth<=860;mid=nar&&pack?.73:.5;px=nar?2:Math.max(2,Math.round(b.height/270));W=Math.ceil(b.width/px);H=Math.ceil(b.height/px);cv.width=W;cv.height=H;SEA.reset();bx=pack?nar?W>>1:Math.floor((innerWidth-470)/2/px):-120}
 function draw(now,dt){
  const t=still?1:now/1000,p=pack||PACKS[0],goal=pack?run().depth:60,move=goal-shown;
- shown=Math.abs(move)<1||still?goal:shown+move*Math.min(1,dt*2.6);
- scene(cx,W,H,p,shown,t,bx,mode==='daily'&&pack,mid);
+ // a spring, so it drops, slows and settles
+ if(still||Math.abs(move)<1&&Math.abs(vel)<8){shown=goal;vel=0}else{const d=Math.min(.04,dt);vel+=(move*13-vel*6.2)*d;shown=Math.max(0,shown+vel*d)}
+ if(pack){const v=met(Math.round(shown));if($('worth').textContent!==v)$('worth').textContent=v}
+ jolt=Math.max(0,jolt-dt*2.4);const jx=jolt?Math.round(Math.sin(now*.09)*jolt*4):0,jy=jolt?Math.sin(now*.13)*jolt*3/K:0;
+ scene(cx,W,H,p,shown+jy,t,bx+jx,mode==='daily'&&pack,mid);
+ // streaks while it moves fast
+ if(!still&&Math.abs(vel)>260){const n=Math.min(26,Math.abs(vel)/45|0),L=Math.min(46,Math.abs(vel)*.045)|0;cx.fillStyle='#fff';for(let i=0;i<n;i++){const a=hash(i+(now/70|0)*31),x=bx+(hash(i*7+(now/70|0))-.5)*150|0;cx.globalAlpha=.1+a*.22;cx.fillRect(x,a*H-L/2|0,1,L)}cx.globalAlpha=1}
+ for(const q of rings){q.r+=dt*q.v;q.l-=dt;const n=Math.max(16,q.r*1.1|0);cx.fillStyle=q.c;cx.globalAlpha=Math.max(0,Math.min(1,q.l*1.6));for(let i=0;i<n;i++){const a=i/n*Math.PI*2;cx.fillRect(bx+Math.cos(a)*q.r|0,H*mid+Math.sin(a)*q.r|0,2,2)}cx.globalAlpha=1}rings=rings.filter(q=>q.l>0);
+ if(flash){cx.globalAlpha=Math.max(0,flash.a);cx.fillStyle=flash.c;cx.fillRect(0,0,W,H);cx.globalAlpha=1;if((flash.a-=dt*flash.v)<=0)flash=null}
+ if(party>0&&!still){party-=dt;if(Math.random()<dt*46)parts.push({x:Math.random()*W,y:H*.02,vx:(Math.random()-.5)*30,vy:40+Math.random()*50,g:26,l:4,s:2+(Math.random()*2|0),c:T[Math.random()*6|0].c})}
  if(!still&&Math.random()<dt*(1.2+Math.abs(move)*.05))parts.push({x:bx+(Math.random()-.5)*34,y:H*mid+(move>0?24:-20),vy:-16-Math.random()*16,l:3,s:1+Math.random()*3|0});
  parts=parts.filter(q=>(q.l-=dt)>0&&q.y>0);const sh=H*mid-shown*K;
- for(const q of parts){q.y+=(q.vy-Math.min(90,Math.max(-40,move*K*2.6)))*dt;q.x+=(q.vx||0)*dt;if(q.y<sh)q.l=0;cx.fillStyle=q.c||'#d8f6ff';cx.fillRect(q.x|0,q.y|0,q.s,q.s)}
+ for(const q of parts){if(q.g)q.vy+=q.g*dt;q.y+=(q.vy-(q.g?0:Math.min(120,Math.max(-60,vel*K))))*dt;q.x+=(q.vx||0)*dt;if(q.y<sh&&!q.g)q.l=0;cx.fillStyle=q.c||'#d8f6ff';cx.fillRect(q.x|0,q.y|0,q.s,q.s)}
 }
 addEventListener('resize',size);
-const burst=t=>{if(!still&&t>3)for(let i=0;i<50;i++)parts.push({x:bx,y:H*mid,vx:(Math.random()-.5)*120,vy:(Math.random()-.5)*120,l:1.4,s:2,c:['#ffc24d','#e0628a','#6fd0e8','#8fdc6a'][i&3]})};
+const burst=t=>{if(window.UI&&UI.land){const b=cv.getBoundingClientRect();UI.land(t,T[t].c,T[t].n,met(T[t].v),b.left+bx*px,b.top+H*mid*px-(innerWidth<=860?92:150))}if(still)return;
+ const c=T[t].c,n=[8,14,22,32,54,90][t];for(let i=0;i<n;i++){const a=Math.random()*6.283,v=30+Math.random()*(60+t*26);parts.push({x:bx,y:H*mid,vx:Math.cos(a)*v,vy:Math.sin(a)*v-30,g:t>1?90:20,l:.8+Math.random()*.9,s:t>3&&i%3===0?3:2,c:i%4?c:t>3?'#fff6d0':'#d8f6ff'})}
+ rings.push({r:18,v:90+t*24,l:.7,c});if(t>2)rings.push({r:8,v:60+t*20,l:.9,c:'#fff'});if(t>4)rings.push({r:4,v:44,l:1.4,c});
+ if(t>2){flash={c,a:.1+t*.05,v:.9};jolt=(t-1)*.3}};
+// ran out of time: red blink, a rush of bubbles, and up it goes
+const gasp=()=>{if(window.UI&&UI.plain)UI.plain();if(still)return;flash={c:'#d8303a',a:.34,v:.7};jolt=.6;for(let i=0;i<46;i++)parts.push({x:bx+(Math.random()-.5)*40,y:H*mid+10-Math.random()*30,vx:(Math.random()-.5)*26,vy:-30-Math.random()*60,l:2,s:1+Math.random()*3|0})};
 // ---------- answers ----------
-const ROM={ii:2,iii:3,iv:4,v:5,vi:6,vii:7,viii:8,ix:9,xi:11,xii:12,xiii:13,xiv:14,xv:15,xvi:16},SHORT={dr:'doctor',mr:'mister',gta:'grand theft auto',cod:'call of duty',ff:'final fantasy',mgs:'metal gear solid',ac:'assassins creed',nfs:'need for speed',smb:'super mario bros',ssb:'super smash bros',st:'saint',mt:'mount'};
-const words=s=>s.toLowerCase().replace(/♀|♂/g,'').normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/&/g,' and ').replace(/['’.!]/g,'').replace(/[^\p{L}\p{N}+#]+/gu,' ').trim().split(' ');
-const comp=s=>{let w=words(s);if(w.length>1&&/^(the|a|an)$/.test(w[0]))w=w.slice(1);if(w.length>1&&w[0]==='pokemon')w=w.slice(1);return w.map(x=>x.replace(/^(mw|bo|re)(\d)$/,(_,a,b)=>({mw:'modernwarfare',bo:'blackops',re:'residentevil'})[a]+b)).map((x,i)=>SHORT[x]&&(w.length>1||x.length>2)?SHORT[x].replace(/ /g,''):ROM[x]&&i?ROM[x]:x).join('')};
-// "Halo: Reach" also answers to "Halo", "FIFA 15" to "FIFA"
-const bases=n=>{const o=[],c=n.split(/:| - /)[0];if(c!==n){o.push(c);const e=n.slice(c.length).replace(/^[:\s-]+/,'');if(e)o.push(e)}const d=c.replace(/\s+(\d+|[IVX]+|\d{4}|'?\d\d)$/,'');if(d!==c)o.push(d);return o.filter(x=>comp(x).length>3)};
-const names=(p,x)=>(typeof x==='number'?DATA[p].e[x]:x).split('='),label=(p,x)=>names(p,x)[0];
-// answers added or switched off from the control room
-function tweak(p){if(!DATA[p]||!window.UI||!UI.info)return;let n=0;for(const[g,q,a,also,t,kind]of UI.info.tweaks||[]){if(g!==p)continue;const e=DATA[p].p.find(x=>x[0]===q);if(!e)continue;const same=x=>names(p,x).some(y=>comp(y)===comp(a));
-  if(kind==='off')e[1].forEach((l,i)=>{if(l.some(same)){e[1][i]=l.filter(x=>!same(x));n++}});else if(!e[1].some(l=>l.some(same))){e[1][t].push([a,...also].join('='));n++}}
- if(n){IDX.k=FT.k=null;delete ALL[p]}}
-const IDX={};
-function index(p,i){ // compact spelling -> [rarity, label]; a spelling shared by several answers counts as the most common one
- if(IDX.k===p+i)return IDX.m;const m=new Map(),put=(k,t,n,soft)=>{if(k&&(!m.has(k)||!soft&&m.get(k)[2]||(m.get(k)[0]>t&&!!soft===!!m.get(k)[2])))m.set(k,[t,n,soft])};
- DATA[p].p[i][1].forEach((l,t)=>l.forEach(x=>{const a=names(p,x);a.forEach(n=>put(comp(n),t,a[0]));if((p==='games'||p==='anime')&&typeof x==='number')a.slice(0,3).forEach(n=>bases(n).forEach(b=>put(comp(b),t,a[0],1)))}));
- IDX.k=p+i;IDX.m=m;return m;
-}
-const ALL={};const known=p=>ALL[p]||(ALL[p]=(()=>{const m=new Map();DATA[p].p.forEach(q=>q[1].forEach(l=>l.forEach(x=>typeof x==='string'&&names(p,x).forEach(n=>m.set(comp(n),names(p,x)[0])))));DATA[p].e.forEach(e=>{const a=e.split('=');a.forEach(n=>m.set(comp(n),a[0]))});return m})());
-function dist(a,b,max){ // edit distance with swaps, stops early
- if(Math.abs(a.length-b.length)>max)return 9;let p2=[],p=[...Array(b.length+1).keys()];
- for(let i=1;i<=a.length;i++){const c=[i];let lo=i;for(let j=1;j<=b.length;j++){c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));if(i>1&&j>1&&a[i-1]===b[j-2]&&a[i-2]===b[j-1])c[j]=Math.min(c[j],p2[j-2]+1);lo=Math.min(lo,c[j])}if(lo>max)return 9;p2=p;p=c}
- return p[b.length];
-}
-// ---------- matching ----------
-// exact > shared short name > typo > some of the words. Returns {hit}, {ask:[...]}, {real} or {}.
-const FILL=new Set(['the','a','an','of','and','for','to','in','on','at','is','game','movie','show','anime','song','character','pokemon']),toks=s=>words(s).flatMap(x=>(SHORT[x]&&x.length>2?SHORT[x]:x.replace(/^(mw|bo|re)(\d+)$/,(_,a,b)=>({mw:'modern warfare',bo:'black ops',re:'resident evil'})[a]+' '+b)).split(' ')).map((x,i)=>ROM[x]&&i?''+ROM[x]:x);
-// words that sound the same count as the same: kombat/combat, fite/fight
-const snd=w=>w.replace(/^k(?=n)/,'').replace(/^wr/,'r').replace(/ght/g,'t').replace(/ck|c(?![eiyh])|q/g,'k').replace(/ph/g,'f').replace(/z/g,'s').replace(/(.)\1/g,'$1');
-const same=(a,b)=>{if(a===b)return 1;if(/\d/.test(a+b))return 0;const x=snd(a),y=snd(b);if(x===y)return 1;const n=Math.min(x.length,y.length);if(x.length>3&&y.startsWith(x))return.9;return n>7&&dist(x,y,2)===2?.75:n>3?dist(x,y,1)<2?.85:0:0};
-const FT={};
-function full(p,i){if(FT.k===p+i)return FT.v;const v=[];DATA[p].p[i][1].forEach((l,t)=>l.forEach(x=>{const a=names(p,x);a.slice(0,5).forEach((n,j)=>v.push({t,l:a[0],w:toks(n).filter(w=>!FILL.has(w)),j}))}));FT.k=p+i;FT.v=v;return v}
-function partial(p,i,text){ // every typed word has to show up in the answer; long inputs may have one stray word
- let q=toks(text).filter(w=>!FILL.has(w));const qq=new Set(toks(DATA[p].p[i][0]).map(snd)),less=q.filter(w=>!qq.has(snd(w)));
- const go=(q,drop)=>{if(!q.length||q.join('').length<4)return[];const best=new Map();
- for(const c0 of full(p,i)){const c=drop?{...c0,w:c0.w.filter(w=>!qq.has(snd(w)))}:c0;if(!c.w.length)continue;const used=new Set();let got=0,miss=0,len=0,ex=1;
-  for(const w of q){let b=0,at=-1;c.w.forEach((x,k)=>{if(used.has(k))return;const s=same(w,x);if(s>b){b=s;at=k}});if(at<0){if(++miss>(q.length>3?1:0))break}else{used.add(at);got+=c.w[at].length*b;len+=b;if(b<1)ex=0}}
-  if(miss>(q.length>3?1:0)||!len)continue;
-  const all=c.w.join('').length,digits=c.w.filter((x,k)=>/^\d+$/.test(x)&&!used.has(k)).length,s=got/all-miss*.15-digits*.1,o=best.get(c.l);if(!o||s>o.s)best.set(c.l,{s,t:c.t,l:c.l,miss,digits,ex:ex&&!miss})}
- const v=[...best.values()],e=v.filter(x=>x.ex);return(e.length?e:v).sort((a,b)=>b.s-a.s||a.t-b.t)};
- // the question already says "Zelda", so typing it or leaving it out makes no difference
- const a=go(q);return a.length||!less.length?a.length&&less.length&&less.length<q.length&&!a[0].ex?go(less,1).concat().length?go(less,1):a:a:go(less,1);
-}
-function judge(p,i,text){
- const m=index(p,i),k=comp(text);if(!k)return{};
- const forms=[k,k.replace(/s$/,''),k+'s',k.replace(/es$/,''),k.replace(/ies$/,'y')];
- for(const v of forms)if(v&&m.has(v)&&!m.get(v)[2])return{hit:m.get(v)};
- const part=partial(p,i,text),real=known(p).get(k),pack=l=>l.slice(0,3).map(c=>[c.t,c.l]);
- // a typo of one specific answer
- const max=k.length>19?4:k.length>13?3:k.length>8?2:k.length>4?1:0,nums=k.replace(/\D/g,'');let best=max+1,hits=[];
- if(max&&!real)for(const[n,v]of m){if(n.length<5||n.replace(/\D/g,'')!==nums)continue;const d=dist(k,n,Math.min(max,n.length>8?max:1));if(d>max)continue;if(d<best){best=d;hits=[v]}else if(d===best&&!hits.some(h=>h[1]===v[1]))hits.push(v)}
- const soft=forms.some(v=>m.has(v));
- if(hits.length===1&&!hits[0][2]&&!(part.length&&part[0].ex&&part[0].l!==hits[0][1]))return{hit:hits[0]};
- if(part.length===1&&(soft||part[0].s>.45||toks(text).filter(w=>!FILL.has(w)).length>2)&&!part[0].miss&&!part[0].digits&&!(real&&!soft))return{hit:[part[0].t,part[0].l]};
- if(part.length>1&&part[0].s>.8&&part[0].s-part[1].s>.2&&!part[0].miss&&!part[0].digits&&!real)return{hit:[part[0].t,part[0].l]};
- if(hits.length>1&&!part.length)return{ask:hits.slice(0,3)};
- if(part.length){if(part.length>25&&toks(text).filter(w=>!FILL.has(w)).length<2&&!soft)return{many:part.length};
-  // a bare series name: offer the best known ones
-  const top=part[0].s-(part[Math.min(2,part.length-1)].s)<.15||soft?[...part].sort((a,b)=>a.t-b.t||b.s-a.s):part;return{ask:pack(top)}}
- if(hits.length)return{ask:hits.slice(0,3)};
- if(real)return{real};
- // last try: looser, by sound, and always asks first
- const z=snd(k);if(z.length<5||nums)return{};let lo=z.length>9?4:3,lh=[];for(const[n,v]of m){if(v[2]||n.length<5||/\d/.test(n)||snd(n)[0]!==z[0])continue;const d=dist(z,snd(n),lo-1);if(d<lo){if(d<(lh.d??9)){lh=[];lh.d=d}if(d===lh.d&&!lh.some(h=>h[1]===v[1]))lh.push(v)}}
- return lh.length&&lh.length<4?{ask:lh.slice(0,3)}:{};
-}
-// the newer, stricter matcher (game/fcore.js) takes over judging
-judge=FCORE(DATA).judge;
-
+const F=FCORE(DATA,N),{names,label,comp,judge,kind,order,pick,dailySet}=F,tweak=p=>F.tweak(p,window.UI&&UI.info&&UI.info.tweaks);
 // ---------- state ----------
 const FRESH=()=>({depth:0,n:0,best:0,bestN:0,log:[],cur:'',pool:[],asked:{},miss:[]});
 let user=null,S={},DD={},pack=null,mode='',done=false,left=SECS,armed=false,judged='';
@@ -157,20 +109,12 @@ const need=p=>DATA[p.id]?Promise.resolve():new Promise((ok,no)=>{const s=documen
 const save=()=>{try{if(user)localStorage.setItem(KEY+'-'+user.id,JSON.stringify(S));localStorage.setItem(KEY+'-daily',JSON.stringify(DD))}catch(e){}if(user)API.push()};
 const day=(o=0)=>{const d=new Date();d.setDate(d.getDate()-o);return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
 const D=()=>DD[pack.id],run=()=>mode==='daily'?D():S[pack.id],met=n=>n.toLocaleString('en-US')+' M',msg=t=>$('msg').textContent=t;
-// prompts built from one template ("starts with B", "starts with C") share a kind, so one template cannot flood a run
-const kind=q=>/ in (the|its) title$/.test(q)?'title':/that starts with/.test(q)?'letter'+(/(movie|song|game|anime|Pokemon|country|character)/.exec(q)||'')[0]:/^Name a city in/.test(q)?'cities':/^Name a movie (with .* in it|directed by)/.test(q)?'cast':/ (game|platformer) on /.test(q)?'platform':/^Name an? [a-z-]+ (game|platformer)$/.test(q)?'genre':/^Name an? .*anime( (with|about|based|set)|$)/.test(q)&&!/series|studio/.test(q)?'theme':/country|capital/.test(q)?'geo':q.split(' ').slice(1).map(w=>/[A-Z0-9"(]/.test(w)?'*':w).join(' ').replace(/\*( \*)+/g,'*');
-const KC={};const kinds=p=>KC[p]||(KC[p]=(()=>{const c={};DATA[p].p.forEach(q=>{const k=kind(q[0]);c[k]=(c[k]||0)+1});return c})());
-function order(p,rnd){const c=kinds(p);return DATA[p].p.map(q=>[-Math.log(1-rnd())*Math.sqrt(c[kind(q[0])])*(q[2]?2:1),q[0]]).sort((a,b)=>a[0]-b[0]).map(x=>x[1])}
-function pick(p,key,skip){let x=0;for(const c of p+key)x=Math.imul(x^c.charCodeAt(0),0x01000193)>>>0;const rnd=()=>{x=(x+0x6D2B79F5)>>>0;let t=Math.imul(x^x>>>15,1|x);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296},out=[],k={};
- const hard=pid(p).hard,deep=new Set(DATA[p].p.filter(q=>q[2]).map(q=>q[0]));for(const q of order(p,rnd)){const g=kind(q);if(skip.has(q)||hard.test(q)||deep.has(q)||k[g]>1||k[g]&&!/platform|theme|geo/.test(g))continue;k[g]=(k[g]||0)+1;out.push(q);if(out.length===N)break}return out}
-// same date, same seven for everyone; leaves out what the six days before drew
-function dailySet(p,key){const[y,m,d]=key.split('-').map(Number),sk=new Set();for(let i=1;i<7;i++)pick(p,new Date(Date.UTC(y,m-1,d-i)).toISOString().slice(0,10),new Set()).forEach(q=>sk.add(q));return pick(p,key,sk)}
 const cur=()=>!pack?'':mode==='daily'?(D()&&D().end&&!D().over?D().set[D().i]:''):user?S[pack.id].cur:'';
 const pi=q=>DATA[pack.id].p.findIndex(x=>x[0]===q);
 
 // ---------- screen ----------
 function stats(){
- const r=run(),daily=mode==='daily';$('worth').textContent=met(r.depth);$('hl').textContent=daily?'QUESTIONS':'ANSWERS';$('cars').hidden=daily;$('cars').textContent=r.n;$('stops').hidden=!daily;
+ const r=run(),daily=mode==='daily';if(still)$('worth').textContent=met(r.depth);$('hl').textContent=daily?'QUESTIONS':'ANSWERS';$('cars').hidden=daily;$('cars').textContent=r.n;$('stops').hidden=!daily;
  if(daily){$('stops').innerHTML=Array.from({length:N},(_,i)=>r.t[i]>=0?`<i style="background:${T[r.t[i]].c}"></i>`:`<i class="${i<r.i?'no':''}"></i>`).join('');$('stops').setAttribute('aria-label',`${r.i} of ${N} done`)}
  $('hd').textContent=daily?'DAILY':'ENDLESS';if(window.UI&&UI.boss){UI.boss(boss);UI.busy=()=>!!cur()&&!done&&!veil;UI.game=()=>pack?pack.id:''};$('hr').textContent=daily?r.over?'DONE':`${Math.min(N,r.i+(done?0:1))} OF ${N}`:user?'BEST '+met(r.best):'';
 }
@@ -187,7 +131,7 @@ function dailyPanel(){
  $('dt').textContent=d.over?'Daily done':d.i?`Prompt ${d.i+1} of ${N}`:'Ready to dive';
  $('dd').textContent=d.over?`${d.n} of ${N} answered.${user?'':' Log in to post it on the leaderboard.'}`:d.i?'The bell is holding.':'Seven prompts, '+SECS+' seconds each, one run a day. The bottom is 7,000 m.';
  $('dgo').hidden=d.over;$('dgo').textContent=d.i?'CONTINUE':'START';$('dcopy').hidden=$('dlb').hidden=$('dn').hidden=!d.over;lastTry=null;shout();
- msg(d.over?d.depth>=5000?'That is deep. Same time tomorrow.':'Back on the boat. Same time tomorrow.':'One answer each. Skip the obvious ones.');stats();
+ msg(d.over?d.depth>=5000?'That is deep. Same time tomorrow.':'Back up top. Same time tomorrow.':'One answer each. Skip the obvious ones.');stats();
 }
 function dailyGo(){if(D().over)return dailyPanel();D().end=Date.now()+SECS*1000;save();show();msg('Go. First thing nobody else would say.');$('q').focus({preventScroll:true})}
 function dailyStep(t){const d=D();d.t[d.i]=t;d.i++;d.end=0;if(d.i>=N){d.over=true;sync()}save()}
@@ -195,12 +139,12 @@ function advance(focus){
  const s=S[pack.id],last=s.cur;judged='';if(!s.pool.length){s.pool=order(pack.id,Math.random).reverse();if(s.pool[s.pool.length-1]===last)s.pool.unshift(s.pool.pop())}
  s.cur=s.pool.pop();save();show();msg('Rarer is deeper.');if(focus)$('q').focus({preventScroll:true});if(veil)msg('Click the box and the clock starts.');
 }
-function result(t,w,c,r,say){done=true;hold=0;if(mode==='endless')judged=S[pack.id].cur;panes('res');$('rt').textContent=t;$('rw').textContent=w;$('rc').textContent=c;$('rr').textContent=r;$('clock').hidden=true;$('tick').classList.remove('low');$('next').textContent=mode==='daily'&&D().over?'SEE YOUR TOTAL':'NEXT';msg(say);stats();lastTry={res:String(t).slice(0,80)};shout();$('next').focus({preventScroll:true})}
+function result(t,w,c,r,say){done=true;hold=0;if(mode==='daily'&&D().over&&D().depth)party=2.6;if(mode==='endless')judged=S[pack.id].cur;panes('res');$('rt').textContent=t;$('rw').textContent=w;$('rc').textContent=c;$('rr').textContent=r;$('clock').hidden=true;$('tick').classList.remove('low');$('next').textContent=mode==='daily'&&D().over?'SEE YOUR TOTAL':'NEXT';msg(say);stats();lastTry={res:String(t).slice(0,80)};shout();$('next').focus({preventScroll:true})}
 // what others usually say, and a few deep ones
 function hints(q,not){const L=DATA[pack.id].p[pi(q)][1],f=l=>l.map(x=>label(pack.id,x)).filter(x=>x!==not),lo=f(L.find(l=>l.length)||[]).slice(0,3),hi=[];for(let i=5;i>2&&hi.length<3;i--){const l=f(L[i]);while(l.length&&hi.length<3)hi.push(l.splice(Math.random()*l.length|0,1)[0])}return[lo.length?'Everyone says: '+lo.join(', '):'',hi.length?'Deeper: '+hi.join(', '):'']}
 function timeout(){
  const q=cur(),r=run(),h=hints(q);let lost=0;if(mode==='daily')dailyStep(-1);else{lost=Math.min(300,r.depth);r.depth-=lost}
- save();beep([[220,.15],[165,.3]],'sawtooth');result('Out of air',lost?`You floated up ${met(lost)}.`:'No depth for that one.',h[0],h[1],'Too slow.');
+ save();gasp();beep([[220,.15],[165,.3]],'sawtooth');result('Out of air',lost?`You floated up ${met(lost)}.`:'No depth for that one.',h[0],h[1],'Too slow.');
 }
 $('ask').onsubmit=e=>{
  e.preventDefault();const text=(gift&&e.gift||$('q').value).trim(),q=cur();if(done||!q||!text)return;if(mode==='daily'&&Date.now()>D().end)return;
@@ -211,7 +155,7 @@ $('ask').onsubmit=e=>{
  if(j.real)return nope(`${j.real} does not fit this one.`);
  if(!gift)s.miss.push({a:text,q,d:Date.now()});lastTry={q:text.slice(0,120),ok:0};shout();s.miss=s.miss.slice(-200);save();nope('Not in the database. Try another.');
 };
-const nope=t=>{tell(-1);panes('ask');$('q').select();$('q').focus({preventScroll:true});beep([[200,.12]]);msg(t)};
+const nope=t=>{tell(-1);panes('ask');$('q').select();$('q').focus({preventScroll:true});beep([[200,.12]]);if(window.UI&&UI.nono)UI.nono();msg(t)};
 // "Do you mean" holds the clock for up to 6 seconds
 let hold=0;
 function ask(list,q){
@@ -239,37 +183,68 @@ const boss={tiers:T.map(t=>`${t.n}, ${met(t.v)}`),score:'Depth (m)',
   save();stats();shout()}};
 $('next').onclick=()=>mode==='daily'?dailyGo():advance(true);
 $('skip').onclick=()=>{if(!cur())return;if(mode!=='daily')return advance(true);dailyStep(-1);dailyGo()};
-$('dgo').onclick=dailyGo;
+$('dgo').onclick=()=>dailyGo();
 $('dcopy').onclick=async()=>{const t=`Fathom ${pack.name} ${D().day}: ${met(D().depth)}, ${D().n}/${N}`;try{await navigator.clipboard.writeText(t);msg('Copied.')}catch(e){msg(t)}};
-$('reset').onclick=()=>{if(!armed){armed=true;$('reset').textContent='SURE? BACK TO 0 M';setTimeout(()=>{armed=false;$('reset').textContent='START OVER'},3500);return}armed=false;$('reset').textContent='START OVER';const s=S[pack.id];s.depth=s.n=s.gift=s.giftN=s.edited=0;s.log=[];save();advance()};
+$('reset').onclick=()=>{if(!armed){armed=true;$('reset').textContent='SURE? BACK TO 0 M';setTimeout(()=>{armed=false;$('reset').textContent='START OVER'},3500);return}armed=false;$('reset').textContent='START OVER';const s=S[pack.id];s.depth=s.n=s.gift=s.giftN=s.edited=0;s.log=[];if(API.look)API.look.newRun(pack.id);save();advance()};
 let last=performance.now();
 setInterval(()=>{
  const now=performance.now(),dt=Math.min(1,(now-last)/1000);last=now;if(!pack)return;
  if(mode==='daily'&&D().over&&!done){const d=new Date(),s=Math.max(0,(new Date(d.getFullYear(),d.getMonth(),d.getDate()+1)-d)/1000|0);$('cd').textContent=[s/3600|0,(s/60|0)%60,s%60].map(x=>String(x).padStart(2,'0')).join(':');if(D().day!==day())route(true)}
  if(done||!cur())return;
- if(now<hold){if(mode==='daily')D().end+=dt*1000;return}
+ if(now<hold&&!REM()){if(mode==='daily')D().end+=dt*1000;return}
  if(mode==='daily'){const s=(D().end-Date.now())/1000;clock(s);if(s<=0)timeout();return}
- if(document.hidden||veil)return;left=Math.max(0,left-dt);clock(left);if(!left)timeout();
+ if(veil)return;if(REM())left=Math.max(0,(endAt-Date.now())/1000);else{if(document.hidden)return;left=Math.max(0,left-dt)}clock(left);if(!left)timeout();
 },100);
+
+// ---------- logged in: the play server runs the game ----------
+// It picks the prompt, runs the clock, judges the answer and posts the score. This page only shows what it says.
+const REM=()=>!!user&&!!API.play&&!!pack;
+let endAt=0,waiting=false,ending=false;
+const P=(op,x={})=>API.play({game:pack.id,mode,op,day:mode==='daily'?day():undefined,...x});
+// copies the server's run into the page
+function take(d){if(!d||!d.run)return d;const r=d.run;
+ if(mode==='daily'){const o=D()||{};for(const k in o)if(!(k in r))delete o[k];DD[pack.id]=Object.assign(o,r,{end:r.left?Date.now()+r.left:0})}
+ else{const s=S[pack.id];Object.assign(s,r);s.cur=r.cur||'';if(r.left!=null)endAt=Date.now()+r.left;left=r.left!=null?r.left/1000:SECS}
+ save();return d}
+const running=d=>d&&d.prompt;
+async function start(){if(waiting)return;waiting=true;msg('One sec…');try{const d=take(await P('go'));if(!running(d))return advance();veil=false;done=false;$('ans').textContent=cur();clock(left);msg('Go.');shout()}catch(e){msg(e.message)}finally{waiting=false}}
+function seen(d){take(d);const x=d.res;if(d.ask)return ask(d.ask.map(n=>[0,n]),cur());if(d.no)return nope(d.no);if(!x)return;
+ if(x.kind==='late'){if(mode==='daily'&&!x.q)return dailyPanel();const h=x.h||['',''];gasp();beep([[220,.15],[165,.3]],'sawtooth');return result('Out of air',x.lost?`You floated up ${met(x.lost)}.`:'No depth for that one.',h[0],h[1],'Too slow.')}
+ const t=x.t,h=x.h||['',''],R=run();tell(t,x.name);burst(t);beep([[523,.08],[440,.08],[349,.12],...(t>3?[[262,.12],[523,.25]]:[])]);
+ result(`${T[t].n}, ${met(T[t].v)}`,'Counted as: '+x.name,t?h[0]:'',t<5?h[1]:'Nothing sits deeper than that.',x.by?x.by+' typed that one. It stays off the leaderboard.':R.edited?RARE[t]+' Edited run, so no leaderboard.':RARE[t])}
+async function send(op,x){if(waiting)return;waiting=true;try{seen(await P(op,x))}catch(e){msg(e.message)}finally{waiting=false}}
+{const sub=$('ask').onsubmit;$('ask').onsubmit=e=>{if(!REM())return sub(e);e.preventDefault();const text=(gift&&e.gift||$('q').value).trim();if(done||veil||!cur()||!text)return;typed=text;send('answer',{text,by:gift||undefined})}}
+const _accept=accept;accept=function(hit,q){if(!REM())return _accept(hit,q);hold=0;send('pick',{text:hit[1]})};
+const _timeout=timeout;timeout=function(){if(!REM())return _timeout();if(ending)return;ending=true;send('late').finally(()=>ending=false)};
+const _advance=advance;advance=function(focus){if(!REM())return _advance(focus);judged='';const s=S[pack.id];s.cur='…';show();veil=true;$('ans').textContent='? ? ?';$('clock').hidden=true;msg('Click the box and the clock starts.');if(focus||document.activeElement===$('q')){$('q').blur();$('q').focus({preventScroll:true})}};
+const _dailyGo=dailyGo;dailyGo=async function(){if(!REM())return _dailyGo();if(D().over)return dailyPanel();if(waiting)return;waiting=true;try{const d=take(await P('go'));if(!running(d))return dailyPanel();show();msg('Go. First thing nobody else would say.');$('q').focus({preventScroll:true})}catch(e){msg(e.message)}finally{waiting=false}};
+sync=()=>syncing;
+{const sk=$('skip').onclick;$('skip').onclick=async()=>{if(!REM())return sk();if(!cur()||waiting)return;waiting=true;try{take(await P('skip'))}catch(e){return msg(e.message)}finally{waiting=false}mode==='daily'?dailyGo():advance(true)}}
+{const rs=$('reset').onclick;$('reset').onclick=async()=>{if(!REM()||!armed)return rs();armed=false;$('reset').textContent='START OVER';try{take(await P('reset'))}catch(e){return msg(e.message)}advance()}}
+{const bs=boss.set;boss.set=async v=>{if(!REM())return bs(v);force=v.next;try{take(await P('boss',{set:v}))}catch(e){return msg(e.message)}if(v.round!==undefined&&mode==='daily')return dailyGo();if(v.time!==undefined)clock(left);stats();shout()}}
+// after the page picks a game: what the server already has for it
+async function remote(){if(!REM())return;const g=pack,m=mode;let d;try{d=take(await P('get'))}catch(e){return msg(e.message)}if(pack!==g||mode!==m)return;
+ if(running(d)){show();veil=false;$('ans').textContent=cur();clock(mode==='daily'?(D().end-Date.now())/1000:left);msg('Clock is running.')}else if(mode==='daily')dailyPanel();else advance()}
 
 // ---------- pages: #  |  #pokemon  |  #pokemon-endless ----------
 const where=()=>{const[p,m]=location.hash.slice(1).split('-');return[pid(p)||null,m==='endless'?'endless':'daily']};
 function newDaily(p){const d=DD[p.id];if(!d||d.day!==day())DD[p.id]={day:day(),set:dailySet(p.id,day()),i:0,t:[],log:[],n:0,depth:0,end:0,over:false}}
-async function route(force){
+async function route(force){const was=(pack&&pack.id)+mode;await go(force);if(force||was!==(pack&&pack.id)+mode)await remote()}
+async function go(force){
  const[p,m]=where();if(!p)return location.replace('games');if(p===pack&&m===mode&&!force)return;
  if(!DATA[p.id]){try{await need(p)}catch(e){$('dive').hidden=false;panes('');return msg('Could not load this game. Refresh to try again.')}return route(true)}
  tidy(p);const moved=p!==pack;pack=p;mode=m;done=false;
  $('dive').hidden=$('pk').hidden=false;parts=[];
  $('pk').textContent=p.name;document.title='Fathom: '+p.name;
  for(const k of['endless','daily']){$('t-'+k).href='#'+p.id+(k==='endless'?'-endless':'');k===m?$('t-'+k).setAttribute('aria-current','page'):$('t-'+k).removeAttribute('aria-current')}
- $('opts').hidden=m==='daily'||!user;$('tick').classList.remove('low');if(moved){scrollTo(0,0);shown=0}size();
+ $('opts').hidden=m==='daily'||!user;$('tick').classList.remove('low');if(moved){scrollTo(0,0);shown=vel=0;rings=[]}size();
  if(m==='daily'){newDaily(p);save();cur()?(show(),msg('Clock is running.')):dailyPanel()}
  else if(!user){panes('locked');$('ans').textContent='? ? ?';$('clock').hidden=true;stats();msg('Crew only past this point.');if(!quiet)UI.openLogin()}
  else advance(); // always a new one, so reloading never buys time
 }
-$('q').addEventListener('focus',()=>{if(veil&&!done&&cur()){veil=false;$('ans').textContent=cur();msg('Go.');shout()}});
+$('q').addEventListener('focus',()=>{if(veil&&!done&&cur()&&REM())return start();if(veil&&!done&&cur()){veil=false;$('ans').textContent=cur();msg('Go.');shout()}});
 document.addEventListener('visibilitychange',()=>{const on=cur()&&!done&&!veil;if(document.hidden){awayAt=on?performance.now():0;if(on&&mode==='daily'){const r=run();r.away=(r.away||0)+1;save()}return}
- if(awayAt&&on&&mode==='endless'&&performance.now()-awayAt>2000){advance();msg('You left, so here is a new one.')}awayAt=0;shout()});
+ if(awayAt&&on&&mode==='endless'&&performance.now()-awayAt>2000){if(REM())P('skip').then(take).catch(()=>{});advance();msg('You left, so here is a new one.')}awayAt=0;shout()});
 $('q').addEventListener('input',()=>{if(API.typing&&!veil)API.typing($('q').value)});
 // an admin typed an answer for this player. A wrong one costs nothing and leaves their own text alone
 if(API.onType)API.onType((text,by)=>{if(done||veil||!cur()||!text)return;const mine=$('q').value;gift=by;try{$('ask').onsubmit({preventDefault(){},gift:text})}finally{gift=''}if(!done){$('q').value=mine;lastTry={q:text,ok:0,by};msg(by+' tried "'+text+'". Not accepted.');shout()}});
@@ -285,17 +260,18 @@ function sync(){return syncing=syncing.then(async()=>{
   if((n.best||n.day)&&Object.keys(n).some(k=>n[k]!==o[k]))await API.postScore('fathom',n)}
  }catch(e){msg(/banned/.test(e.message)?e.message:'Could not post your score.')}
 })}
-function rows(id,list,w,c,none){const a=list.filter(x=>num(x[w])>0).sort((x,y)=>num(y[w])-num(x[w])).slice(0,50);$(id).replaceChildren(...(a.length?a.map((x,i)=>{const li=document.createElement('li');if(user&&x.id.startsWith(user.id+':'))li.className='me';const e=(t,v)=>Object.assign(document.createElement(t),{textContent:v});li.append(e('b',i+1),e('b',String(x.name||'Someone').slice(0,24)),e('span',`${met(num(x[w]))}, ${num(x[c])} answers`));return li}):[Object.assign(document.createElement('p'),{textContent:none})]))}
+function rows(id,list,w,c,none){const a=list.filter(x=>num(x[w])>0).sort((x,y)=>num(y[w])-num(x[w])).slice(0,50);$(id).replaceChildren(...(a.length?a.map((x,i)=>{const li=document.createElement('li');if(user&&x.id.startsWith(user.id+':'))li.className='me';const e=(t,v)=>Object.assign(document.createElement(t),{textContent:v});li.append(e('b',i+1),e('b',String(x.name||'Someone').slice(0,24)),e('span',`${met(num(x[w]))}, ${num(x[c])} answers`));li.dataset.u=x.id.split(':')[0];if(w==='best')li.dataset.g=x.pack;return li}):[Object.assign(document.createElement('p'),{textContent:none})]));if(window.UI&&UI.dress)UI.dress($(id))}
 async function fillBoard(){await sync();try{const a=(await API.scores('fathom')).filter(x=>x.pack===$('bp').value);rows('b-daily',a.filter(x=>x.day===day()),'dworth','dcars','Nobody has finished today.');rows('b-endless',a,'best','cars','No dives posted yet.');lm(user?'':'Log in to get on the board.')}catch(e){lm('Could not load the leaderboard.')}}
 $('bp').append(...PACKS.map(p=>new Option(p.name,p.id)));$('bp').onchange=fillBoard;
 $('b-board').onclick=$('dlb').onclick=()=>{if(pack)$('bp').value=pack.id;$('dboard').showModal();fillBoard()};
 $('b-log').onclick=()=>{logs();$('dlog').showModal()};$('b-help').onclick=()=>$('dhelp').showModal();
 $('tiers').innerHTML=T.map((t,i)=>`<li><b>${t.n}</b><span>${met(t.v)}</span><em>${RARE[i]}</em></li>`).join('');
-$('cred').textContent='Data: PokeAPI, anime-offline-database (ODbL), MyAnimeList and Steam sets from TidyTuesday, a VGChartz sales set, mledoze/countries (ODbL), Corpora (CC0), plus hand-made lists. Rarity is an estimate. Fan-made, not affiliated with Nintendo, The Pokemon Company or any studio.';
+$('cred').textContent='Data: PokeAPI, anime-offline-database (ODbL), MyAnimeList and Steam sets from TidyTuesday, a VGChartz sales set, mledoze/countries (ODbL), Corpora (CC0), TMDB (not endorsed or certified by TMDB), TVmaze, Billboard chart history, nflverse, Lahman, the Fjelstul World Cup Database, GeoNames, the Mammal Diversity Database, TheMealDB, FiveThirtyEight comic characters, minecraft-data, Pantheon, plus hand-made lists. Rarity is an estimate. Fan-made, not affiliated with Nintendo, The Pokemon Company, Mojang, Marvel, DC, any league or any studio.';
 // ---------- account ----------
 let quiet=false,first=true;
 UI.busy=()=>true;UI.onInfo(i=>{SECS=(i.secs||{}).fathom||25;$('lim').textContent=SECS;for(const p in DATA)tweak(p)});UI.summary=()=>PACKS.map(p=>`${p.name}: ${met(S[p.id].best)}`).join(' / ');UI.beforeLogout=save;
 $('lopen').onclick=UI.openLogin;loadS();
+UI.hints({game:()=>pack?pack.id:'',on:()=>REM()&&mode==='endless'&&!!cur()&&!done&&!veil,key:()=>pack?pack.id+cur():'',ask:k=>P('hint',{kind:k})});
 UI.onUser(u=>{const out=user&&!u;user=u;loadS();judged='';sync();quiet=out;route(true).then(()=>quiet=false);
  if(first){first=false;let p=performance.now();const loop=n=>{requestAnimationFrame(loop);if(n-p<30||!pack)return;const dt=Math.min(.1,(n-p)/1000);p=n;draw(n,dt)};requestAnimationFrame(loop)}});
 window.FATHOM={judge,dailySet,kind,DATA};
